@@ -1,3 +1,4 @@
+
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import {
@@ -19,6 +20,11 @@ import { generateItrJson } from "../utils/itrJsonGenerator";
 import { extractPdfText, parseForm16Text, parseForm26asText, verifyForm16, verifyForm26as, getSampleForm16Text, getSampleForm26asText } from "../utils/documentParser";
 import { computeTax } from "../utils/taxEngine";
 import Form16UploadStep from "../components/Form16UploadStep";
+import DocumentVaultModal from "../components/DocumentVaultModal";
+import PastItrHistoryModal from "../components/PastItrHistoryModal";
+import NotificationCenter from "../components/NotificationCenter";
+import UrgentReminderBanner from "../components/UrgentReminderBanner";
+import RemindersSummaryCard from "../components/RemindersSummaryCard";
 import logo from "../../../public/LOGO1.png";
 
 /* ─────────────────────────── helpers ─────────────────────────── */
@@ -425,6 +431,47 @@ export default function Dashboard() {
       setParseError26as('Could not parse document automatically. You can view it and check your credits.');
       setForm26asFile({ name: file.name, size: file.size, status: 'error', objectUrl });
     }
+  };
+
+  // Document Vault Modal & Past ITR Filings
+  const [showVaultModal, setShowVaultModal] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [pastFilings, setPastFilings] = useState([]);
+  const [pastFilingsCount, setPastFilingsCount] = useState(0);
+
+  // Fetch past filed ITR returns
+  useEffect(() => {
+    let isMounted = true;
+    api.get("/itr/history")
+      .then((res) => {
+        if (isMounted && res.data?.data) {
+          setPastFilings(res.data.data);
+          setPastFilingsCount(res.data.data.length);
+        }
+      })
+      .catch(() => {});
+    return () => { isMounted = false; };
+  }, []);
+
+  const handlePrefillFromPast = (filing) => {
+    const comp = filing.computation_summary || {};
+    if (comp.salary_income || filing.total_income) {
+      setIncomeData((prev) => ({
+        ...prev,
+        salary: comp.salary_income || filing.total_income || prev.salary,
+        interest: comp.other_income ? Math.round(comp.other_income * 0.6) : prev.interest,
+        dividend: comp.other_income ? Math.round(comp.other_income * 0.4) : prev.dividend,
+      }));
+    }
+    if (comp.sec80c) {
+      setDeductionData((prev) => ({
+        ...prev,
+        sec80c: comp.sec80c || prev.sec80c,
+        sec80d: comp.sec80d || prev.sec80d,
+      }));
+    }
+    setShowHistoryModal(false);
+    alert(`Pre-filled values from your ${filing.assessment_year} (${filing.track_label}) return!`);
   };
 
   // Govt Records Drawer / Modal (AIS & 26AS)
@@ -1302,25 +1349,55 @@ export default function Dashboard() {
                 </span>
               </button>
 
-              {/* Govt Records */}
+              {/* Document Vault */}
               <button
-                onClick={() => setShowGovtRecordsModal(true)}
+                onClick={() => setShowVaultModal(true)}
                 style={{
-                  background: "rgba(245, 166, 35, 0.08)",
-                  border: "1px solid rgba(245, 166, 35, 0.25)",
-                  color: "#FAA01C",
-                  padding: "6px 12px",
+                  background: "rgba(10, 142, 75, 0.08)",
+                  border: "1.5px solid rgba(10, 142, 75, 0.25)",
+                  color: "#0A8E4B",
+                  padding: "6px 14px",
                   borderRadius: "20px",
                   fontSize: "12px",
-                  fontWeight: "700",
+                  fontWeight: "800",
                   cursor: "pointer",
                   display: "flex",
                   alignItems: "center",
-                  gap: "4px",
+                  gap: "5px",
+                  transition: "all 0.15s ease",
                 }}
               >
-                <span>📋</span>
-                <span className="d-none d-sm-inline">Govt AIS/26AS</span>
+                <span style={{ fontSize: "14px" }}>📁</span>
+                <span className="d-none d-sm-inline">Document Vault</span>
+                <span className="d-inline d-sm-none">Vault</span>
+              </button>
+
+              {/* Past Filed ITRs */}
+              <button
+                onClick={() => setShowHistoryModal(true)}
+                style={{
+                  background: "rgba(30, 64, 175, 0.08)",
+                  border: "1.5px solid rgba(30, 64, 175, 0.25)",
+                  color: "#1E40AF",
+                  padding: "6px 14px",
+                  borderRadius: "20px",
+                  fontSize: "12px",
+                  fontWeight: "800",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "5px",
+                  transition: "all 0.15s ease",
+                }}
+              >
+                <span style={{ fontSize: "14px" }}>📜</span>
+                <span className="d-none d-sm-inline">Past Filed Returns</span>
+                <span className="d-inline d-sm-none">Past ITRs</span>
+                {pastFilingsCount > 0 && (
+                  <span style={{ background: "#1E40AF", color: "#fff", fontSize: "10px", padding: "1px 6px", borderRadius: "10px" }}>
+                    {pastFilingsCount}
+                  </span>
+                )}
               </button>
 
               {/* Support */}
@@ -1343,6 +1420,9 @@ export default function Dashboard() {
                 <span>💬</span>
                 <span className="d-none d-sm-inline">Support</span>
               </button>
+
+              {/* Notification & Reminder Center */}
+              <NotificationCenter />
 
               {/* User Avatar Circle */}
               <div ref={profileDropdownRef} style={{ position: "relative" }}>
@@ -1417,6 +1497,7 @@ export default function Dashboard() {
           </div>
         </CContainer>
       </nav>
+      <UrgentReminderBanner track="self" />
 
       <CContainer className="mt-4">
 
@@ -1458,6 +1539,7 @@ export default function Dashboard() {
         )}
 
         {activeView === "filing" && <>
+          <RemindersSummaryCard track="self" />
 
           {/* ════ GUIDED STEPPER NAVIGATION (CLEARTAX PROGRESS PILL BAR - SINGLE LINE FIXED) ════ */}
           <div style={{
@@ -1574,6 +1656,54 @@ export default function Dashboard() {
                   AY 2026-27 Active
                 </span>
               </div>
+
+              {/* Past Filed Return Quick Recall Banner */}
+              {pastFilings.length > 0 && (
+                <div
+                  style={{
+                    background: "linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%)",
+                    border: "1.5px solid #93C5FD",
+                    borderRadius: "14px",
+                    padding: "16px 20px",
+                    marginBottom: "20px",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "12px",
+                    boxShadow: "0 2px 8px rgba(30, 64, 175, 0.06)",
+                  }}
+                >
+                  <div className="d-flex align-items-center gap-3">
+                    <span style={{ fontSize: "30px" }}>📜</span>
+                    <div>
+                      <div style={{ fontWeight: "900", fontSize: "14.5px", color: "#1E3A8A" }}>
+                        Found {pastFilings.length} Previously Filed ITR Return(s) in your profile
+                      </div>
+                      <div style={{ fontSize: "12.5px", color: "#1E40AF", marginTop: "2px" }}>
+                        You previously filed for <strong>{pastFilings.map((f) => `AY ${f.assessment_year}`).join(", ")}</strong>. You can view official ITR-V acknowledgements, download past files, or pre-fill into current AY.
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowHistoryModal(true)}
+                    style={{
+                      background: "#1E40AF",
+                      color: "#FFFFFF",
+                      border: "none",
+                      fontWeight: "800",
+                      fontSize: "12.5px",
+                      padding: "8px 18px",
+                      borderRadius: "8px",
+                      cursor: "pointer",
+                      boxShadow: "0 2px 6px rgba(30, 64, 175, 0.25)",
+                    }}
+                  >
+                    View Past Returns →
+                  </button>
+                </div>
+              )}
 
               {/* ════ STEP 1: ITR FORM & RETURN TYPE SELECTION ════ */}
               {currentStep === 1 && (() => {
@@ -3664,6 +3794,69 @@ export default function Dashboard() {
 
       {/* Omnipresent Contact Support Modal */}
       <ContactUsModal visible={showContactModal} onClose={() => setShowContactModal(false)} />
+
+      {/* Past Filed ITR History Modal (Self & CA) */}
+      <PastItrHistoryModal
+        visible={showHistoryModal}
+        onClose={() => setShowHistoryModal(false)}
+        customerName={taxpayer?.name || currentUser?.name || "Taxpayer"}
+        customerPan={userPan}
+        onPrefill={handlePrefillFromPast}
+      />
+
+      {/* Permanent Document Vault Modal */}
+      <DocumentVaultModal
+        visible={showVaultModal}
+        onClose={() => setShowVaultModal(false)}
+        customerName={taxpayer?.name || currentUser?.name || "Taxpayer"}
+        customerPan={userPan}
+        onSelectDocument={(doc) => {
+          if (doc.type === 'form16' && doc.parsed_data) {
+            const p = doc.parsed_data;
+            setForm16File({
+              id: doc.id,
+              name: doc.file_name || doc.title,
+              size: doc.file_size || 50000,
+              status: 'parsed',
+              parsed: p,
+              verification: verifyForm16(p, userPan),
+              objectUrl: doc.download_url || ('/api/documents/' + doc.id + '/download'),
+              isVaultDoc: true,
+            });
+            if (p.grossSalary) {
+              setIncomeData(prev => ({
+                ...prev,
+                salary: p.grossSalary,
+                employerName: p.employerName || prev.employerName,
+                houseProperty: p.netHouseProperty !== undefined ? p.netHouseProperty : prev.houseProperty,
+              }));
+            }
+            setDeductionData({
+              sec80c: p.sec80c ?? 0,
+              sec80d: p.sec80d ?? 0,
+              hra: p.hraExemption ?? 0,
+              pt: p.professionalTax ?? 0,
+              sec80ccd1b: p.sec80ccd1b ?? 0,
+              sec80g: p.sec80g ?? 0,
+              sec80e: p.sec80e ?? 0,
+            });
+            setCurrentStep(2);
+          } else if (doc.type === 'form26as' && doc.parsed_data) {
+            const p = doc.parsed_data;
+            setForm26asFile({
+              id: doc.id,
+              name: doc.file_name || doc.title,
+              size: doc.file_size || 50000,
+              status: 'parsed',
+              parsed: p,
+              verification: verifyForm26as(p, userPan, form16File?.parsed),
+              objectUrl: doc.download_url || ('/api/documents/' + doc.id + '/download'),
+              isVaultDoc: true,
+            });
+          }
+          setShowVaultModal(false);
+        }}
+      />
 
     </div>
   );

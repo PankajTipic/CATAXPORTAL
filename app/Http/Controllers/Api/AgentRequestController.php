@@ -252,6 +252,26 @@ class AgentRequestController extends Controller
             'status' => 'assigned',
         ]);
 
+        if ($agentRequest->user) {
+            try {
+                app(\App\Services\NotificationService::class)->notify($agentRequest->user, [
+                    'type' => 'ca_update',
+                    'category' => 'general',
+                    'title' => "CA Specialist Assigned to Your Filing",
+                    'message' => "CA {$employee->name} has been assigned to prepare your Tax Return for AY {$agentRequest->assessment_year}. You can now interact via chat and share documents.",
+                    'action_url' => '/agent/hire',
+                    'action_label' => 'Open Filing Workspace',
+                    'priority' => 'normal',
+                    'metadata' => [
+                        'key' => "ca_assigned_{$agentRequest->id}",
+                        'request_id' => $agentRequest->id,
+                    ],
+                ]);
+            } catch (\Throwable $e) {
+                \Log::warning("Notification failed: " . $e->getMessage());
+            }
+        }
+
         return response()->json([
             'status' => 'success',
             'message' => "File assigned to CA Staff member {$employee->name} successfully!",
@@ -611,6 +631,27 @@ class AgentRequestController extends Controller
             ['status' => 'completed', 'ack' => $request->acknowledgement_number]
         );
 
+        if ($agentRequest->user) {
+            try {
+                app(\App\Services\NotificationService::class)->notify($agentRequest->user, [
+                    'type' => 'filing_status',
+                    'category' => 'e_verify',
+                    'title' => "🎉 ITR Filed! Ack #{$request->acknowledgement_number}",
+                    'message' => "Your Tax Return for AY {$agentRequest->assessment_year} was filed successfully! Remember to e-verify within 30 days via Aadhaar OTP to keep it valid.",
+                    'action_url' => '/agent/hire',
+                    'action_label' => 'View Filing Ack',
+                    'priority' => 'urgent',
+                    'due_date' => now()->addDays(30)->format('Y-m-d'),
+                    'metadata' => [
+                        'key' => "itr_filed_{$agentRequest->id}",
+                        'acknowledgement' => $request->acknowledgement_number,
+                    ],
+                ]);
+            } catch (\Throwable $e) {
+                \Log::warning("Notification failed: " . $e->getMessage());
+            }
+        }
+
         return response()->json([
             'status' => 'success',
             'message' => "Return officially marked as filed with Acknowledgement #{$request->acknowledgement_number}!",
@@ -680,6 +721,27 @@ class AgentRequestController extends Controller
             ['portal_status' => 'Not Submitted'],
             ['portal_status' => 'Submitted', 'ack' => $ackNumber]
         );
+
+        if ($agentRequest->user) {
+            try {
+                app(\App\Services\NotificationService::class)->notify($agentRequest->user, [
+                    'type' => 'filing_status',
+                    'category' => 'e_verify',
+                    'title' => "🎉 ITR Transmitted to Govt IT Portal! Ack #{$ackNumber}",
+                    'message' => "Your Return is successfully received by CPC Bengaluru. Next crucial step: e-verify within 30 days via Aadhaar OTP.",
+                    'action_url' => '/agent/hire',
+                    'action_label' => 'E-Verify Return Now',
+                    'priority' => 'urgent',
+                    'due_date' => now()->addDays(30)->format('Y-m-d'),
+                    'metadata' => [
+                        'key' => "portal_submitted_{$agentRequest->id}",
+                        'ack' => $ackNumber,
+                    ],
+                ]);
+            } catch (\Throwable $e) {
+                \Log::warning("Notification failed: " . $e->getMessage());
+            }
+        }
 
         return response()->json([
             'status' => 'success',
@@ -983,6 +1045,27 @@ class AgentRequestController extends Controller
             ]
         );
 
+        if ($agentRequest->user) {
+            try {
+                app(\App\Services\NotificationService::class)->notify($agentRequest->user, [
+                    'type' => 'action_required',
+                    'category' => 'review_approval',
+                    'title' => 'ITR Computation Ready for Your Approval',
+                    'message' => "CA {$user->name} has finalized your ITR calculation under the {$agentRequest->chosen_regime} regime. Please review and approve the draft so filing can proceed.",
+                    'action_url' => '/agent/hire',
+                    'action_label' => 'Review & Sign Off',
+                    'priority' => 'urgent',
+                    'due_date' => now()->addDays(2)->format('Y-m-d'),
+                    'metadata' => [
+                        'key' => "review_approval_req_{$agentRequest->id}",
+                        'request_id' => $agentRequest->id,
+                    ],
+                ]);
+            } catch (\Throwable $e) {
+                \Log::warning("Notification failed: " . $e->getMessage());
+            }
+        }
+
         return response()->json([
             'status' => 'success',
             'message' => 'ITR calculation sheet successfully prepared and sent to customer! The customer can now review and approve it.',
@@ -1188,6 +1271,27 @@ class AgentRequestController extends Controller
             "Requested missing documents: {$checklistSummary}",
             ['missing_doc_id' => $missingDoc->id]
         );
+
+        if ($agentRequest->user) {
+            try {
+                app(\App\Services\NotificationService::class)->notify($agentRequest->user, [
+                    'type' => 'action_required',
+                    'category' => 'missing_doc',
+                    'title' => 'Action Required: Upload Documents for CA',
+                    'message' => "Your assigned CA has requested: {$checklistSummary}. " . ($request->input('notes') ? "Note: " . $request->input('notes') : "Upload these at your earliest convenience to proceed with your ITR."),
+                    'action_url' => '/agent/hire',
+                    'action_label' => 'Upload Missing Documents',
+                    'priority' => 'urgent',
+                    'due_date' => now()->addDays(3)->format('Y-m-d'),
+                    'metadata' => [
+                        'key' => "missing_docs_req_{$agentRequest->id}",
+                        'request_id' => $agentRequest->id,
+                    ],
+                ]);
+            } catch (\Throwable $e) {
+                \Log::warning("Notification failed: " . $e->getMessage());
+            }
+        }
 
         return response()->json([
             'status' => 'success',

@@ -96,7 +96,12 @@ import CaLogin from "./pages/CaLogin";
 import CustomerPortal from "./pages/CustomerPortal";
 import ClientDetails from "./pages/ClientDetails";
 import NoticesPage from "./pages/NoticesPage";
+import IncomeTaxReturn from "./pages/IncomeTaxReturn";
+import HowItWorks from "./pages/HowItWorks";
+import Contact from "./pages/Contact";
+import ScrollToTop from "./components/ScrollToTop";
 import TaxChatbot from "./components/TaxChatbot";
+import { NotificationProvider } from "./context/NotificationContext";
 
 function isAuthenticated() {
   return !!localStorage.getItem("auth_token");
@@ -108,40 +113,48 @@ function ProtectedRoute({ children }) {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        {/* Landing Page (ClearTax style) */}
-        <Route path="/" element={<Home />} />
+    <NotificationProvider>
+      <BrowserRouter>
+        <ScrollToTop />
+        <Routes>
+          {/* Landing Page (ClearTax style) */}
+          <Route path="/" element={<Home />} />
 
-        {/* Public Auth Routes */}
-        <Route path="/register" element={<Register />} />
-        <Route path="/login" element={<Login />} />
-        
-        {/* Dedicated CA Firm & Staff Login */}
-        <Route path="/ca-login" element={<CaLogin />} />
+          {/* Public Informational & Guide Routes */}
+          <Route path="/income-tax-return" element={<IncomeTaxReturn />} />
+          <Route path="/how-it-works" element={<HowItWorks />} />
+          <Route path="/contact" element={<Contact />} />
 
-        {/* Customer Flow Landing — choose Self-File or Hire CA */}
-        <Route path="/customer-portal" element={<ProtectedRoute><CustomerPortal /></ProtectedRoute>} />
+          {/* Public Auth Routes */}
+          <Route path="/register" element={<Register />} />
+          <Route path="/login" element={<Login />} />
+          
+          {/* Dedicated CA Firm & Staff Login */}
+          <Route path="/ca-login" element={<CaLogin />} />
 
-        <Route path="/tax-profile" element={<ProtectedRoute><TaxProfile /></ProtectedRoute>} />
-        <Route path="/connect-itr" element={<ProtectedRoute><ConnectITR /></ProtectedRoute>} />
-        <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-        <Route path="/notices" element={<ProtectedRoute><NoticesPage /></ProtectedRoute>} />
-        <Route path="/documents" element={<ProtectedRoute><DocumentsUpload /></ProtectedRoute>} />
-        <Route path="/form16" element={<ProtectedRoute><Form16 /></ProtectedRoute>} />
-        
-        {/* Dedicated Customer Hire a CA & CA Firm Management Console Routes */}
-        <Route path="/agent/hire" element={<ProtectedRoute><HireAgent /></ProtectedRoute>} />
-        <Route path="/ca-portal" element={<ProtectedRoute><CaPortal /></ProtectedRoute>} />
-        <Route path="/ca-portal/payments" element={<ProtectedRoute><CaPortal defaultNav="payments" /></ProtectedRoute>} />
-        <Route path="/admin/payments" element={<ProtectedRoute><CaPortal defaultNav="payments" /></ProtectedRoute>} />
-        <Route path="/ca-portal/client/:id" element={<ProtectedRoute><ClientDetails /></ProtectedRoute>} />
+          {/* Customer Flow Landing — choose Self-File or Hire CA */}
+          <Route path="/customer-portal" element={<ProtectedRoute><CustomerPortal /></ProtectedRoute>} />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+          <Route path="/tax-profile" element={<ProtectedRoute><TaxProfile /></ProtectedRoute>} />
+          <Route path="/connect-itr" element={<ProtectedRoute><ConnectITR /></ProtectedRoute>} />
+          <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="/notices" element={<ProtectedRoute><NoticesPage /></ProtectedRoute>} />
+          <Route path="/documents" element={<ProtectedRoute><DocumentsUpload /></ProtectedRoute>} />
+          <Route path="/form16" element={<ProtectedRoute><Form16 /></ProtectedRoute>} />
+          
+          {/* Dedicated Customer Hire a CA & CA Firm Management Console Routes */}
+          <Route path="/agent/hire" element={<ProtectedRoute><HireAgent /></ProtectedRoute>} />
+          <Route path="/ca-portal" element={<ProtectedRoute><CaPortal /></ProtectedRoute>} />
+          <Route path="/ca-portal/payments" element={<ProtectedRoute><CaPortal defaultNav="payments" /></ProtectedRoute>} />
+          <Route path="/admin/payments" element={<ProtectedRoute><CaPortal defaultNav="payments" /></ProtectedRoute>} />
+          <Route path="/ca-portal/client/:id" element={<ProtectedRoute><ClientDetails /></ProtectedRoute>} />
 
-      {/* Global Sticky AI Tax Assistant Chatbot */}
-      <TaxChatbot />
-    </BrowserRouter>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+
+        {/* Global Sticky AI Tax Assistant Chatbot */}
+        <TaxChatbot />
+      </BrowserRouter>
+    </NotificationProvider>
   );
 }

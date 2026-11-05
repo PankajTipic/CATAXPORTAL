@@ -1,0 +1,543 @@
+/* ═══════════════════════════════════════════════════════════════
+   HOW IT WORKS — INTERACTIVE PORTAL WALKTHROUGH STYLESHEET
+   TiQTAX Executive Portal Experience with Vertical Stepper Bar
+   ═══════════════════════════════════════════════════════════════ */
+
+.hiw-page-root {
+  min-height: 100vh;
+  background-color: #FFFFFF;
+  color: #1E293B;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow-x: hidden;
+  position: relative;
+}
+
+.hiw-container {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 24px;
+  position: relative;
+  z-index: 2;
+}
+
+/* ── Ambient Background Glows ── */
+.hiw-ambient-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 640px;
+  pointer-events: none;
+  background: radial-gradient(circle at 20% 15%, rgba(250, 160, 28, 0.08) 0%, transparent 50%),
+              radial-gradient(circle at 80% 20%, rgba(240, 33, 134, 0.07) 0%, transparent 55%),
+              radial-gradient(circle at 50% 60%, rgba(124, 58, 237, 0.05) 0%, transparent 60%);
+  z-index: 0;
+}
+
+/* ── Hero Banner ── */
+.hiw-hero {
+  padding: 48px 0 40px;
+  text-align: center;
+}
+
+.hiw-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 700;
+  background: linear-gradient(135deg, rgba(250, 160, 28, 0.12) 0%, rgba(240, 33, 134, 0.12) 100%);
+  border: 1px solid rgba(240, 33, 134, 0.25);
+  color: #B91C1C;
+  margin-bottom: 16px;
+}
+
+.hiw-hero-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(32px, 4.2vw, 52px);
+  font-weight: 800;
+  color: #0E1B2E;
+  line-height: 1.18;
+  margin: 0 0 18px;
+  letter-spacing: -0.02em;
+}
+
+.hiw-gradient-text {
+  background: linear-gradient(135deg, #FAA01C 0%, #F02186 50%, #A600B8 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  display: inline-block;
+}
+
+.hiw-hero-subtitle {
+  font-size: 17px;
+  color: #64748B;
+  max-width: 720px;
+  margin: 0 auto 36px;
+  line-height: 1.65;
+}
+
+/* ── Flow Switcher (Track Selector) ── */
+.hiw-flow-switcher-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 56px;
+}
+
+.hiw-flow-switcher {
+  display: inline-flex;
+  padding: 6px;
+  background: #F1F5F9;
+  border-radius: 14px;
+  border: 1px solid #E2E8F0;
+  gap: 6px;
+  box-shadow: inset 0 2px 4px rgba(0,0,0,0.04);
+}
+
+.hiw-flow-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 24px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  background: transparent;
+  color: #64748B;
+  transition: all 0.25s ease;
+}
+
+.hiw-flow-btn.active {
+  background: #0E1B2E;
+  color: #FFFFFF;
+  box-shadow: 0 6px 18px rgba(14, 27, 46, 0.2);
+}
+
+.hiw-flow-btn:hover:not(.active) {
+  color: #0E1B2E;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+/* ── Interactive Stepper Split Grid ── */
+.hiw-stepper-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 44px;
+  align-items: flex-start;
+  margin-bottom: 80px;
+}
+
+@media (max-width: 992px) {
+  .hiw-stepper-grid {
+    grid-template-columns: 1fr;
+    gap: 40px;
+  }
+}
+
+/* ── Vertical Bar & Stepper Column ── */
+.hiw-timeline-column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Continuous Vertical Progress Line */
+.hiw-vertical-track {
+  position: absolute;
+  top: 36px;
+  bottom: 40px;
+  left: 31px;
+  width: 3px;
+  background: #E2E8F0;
+  z-index: 1;
+}
+
+.hiw-vertical-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  background: linear-gradient(180deg, #FAA01C 0%, #F02186 50%, #A600B8 100%);
+  transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 0 10px rgba(240, 33, 134, 0.5);
+}
+
+/* ── Individual Step Card ── */
+.hiw-step-card {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 20px 22px;
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.hiw-step-card:hover {
+  border-color: #CBD5E1;
+  background: #FAFCFE;
+  transform: translateX(4px);
+}
+
+.hiw-step-card.active {
+  border-color: #F02186;
+  background: #FFFFFF;
+  box-shadow: 0 12px 32px -8px rgba(240, 33, 134, 0.16);
+  transform: translateX(6px);
+}
+
+/* Step Node (Icon/Number) */
+.hiw-step-node {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #F1F5F9;
+  border: 2px solid #E2E8F0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 800;
+  font-size: 15px;
+  color: #64748B;
+  flex-shrink: 0;
+  transition: all 0.25s ease;
+}
+
+.hiw-step-card.active .hiw-step-node {
+  background: linear-gradient(135deg, #FAA01C 0%, #F02186 100%);
+  border-color: transparent;
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px rgba(240, 33, 134, 0.3);
+}
+
+.hiw-step-card.completed .hiw-step-node {
+  background: #ECFDF5;
+  border-color: #10B981;
+  color: #059669;
+}
+
+/* Step Content */
+.hiw-step-body {
+  flex-grow: 1;
+}
+
+.hiw-step-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.hiw-step-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: #0E1B2E;
+  margin: 0;
+}
+
+.hiw-step-card.active .hiw-step-title {
+  color: #F02186;
+}
+
+.hiw-step-time {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #F1F5F9;
+  color: #64748B;
+}
+
+.hiw-step-card.active .hiw-step-time {
+  background: rgba(240, 33, 134, 0.1);
+  color: #F02186;
+}
+
+.hiw-step-desc {
+  font-size: 14px;
+  color: #475569;
+  line-height: 1.6;
+  margin: 0 0 10px;
+}
+
+.hiw-step-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hiw-step-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  color: #475569;
+}
+
+/* ── Live Portal Screen Simulator (Sticky Right Column) ── */
+.hiw-simulator-column {
+  position: sticky;
+  top: 100px;
+}
+
+.hiw-simulator-window {
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 20px;
+  box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.14);
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+.hiw-simulator-chrome {
+  background: #0E1B2E;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+
+.hiw-window-dots {
+  display: flex;
+  gap: 7px;
+}
+
+.hiw-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+
+.hiw-dot-red { background: #FF5F56; }
+.hiw-dot-yellow { background: #FFBD2E; }
+.hiw-dot-green { background: #27C93F; }
+
+.hiw-simulator-title {
+  color: #94A3B8;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hiw-simulator-live-pill {
+  font-size: 11px;
+  font-weight: 800;
+  color: #10B981;
+  background: rgba(16, 185, 129, 0.15);
+  padding: 2px 8px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Simulator Canvas Body */
+.hiw-simulator-body {
+  padding: 28px 24px;
+  min-height: 480px;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+}
+
+.hiw-mock-card {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.03);
+}
+
+.hiw-mock-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #64748B;
+  margin-bottom: 6px;
+}
+
+.hiw-mock-input {
+  background: #F8FAFC;
+  border: 1.5px solid #CBD5E1;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0E1B2E;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hiw-nav-stepper-controls {
+  margin-top: auto;
+  padding-top: 20px;
+  border-top: 1px solid #E2E8F0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hiw-control-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1.5px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0E1B2E;
+}
+
+.hiw-control-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.hiw-control-btn:hover:not(:disabled) {
+  border-color: #0E1B2E;
+  background: #F1F5F9;
+}
+
+.hiw-control-btn-primary {
+  background: linear-gradient(135deg, #FAA01C, #F02186);
+  color: #FFFFFF !important;
+  border: none;
+}
+
+.hiw-control-btn-primary:hover:not(:disabled) {
+  opacity: 0.95;
+  transform: translateY(-1px);
+}
+
+/* ── Track Comparison Table ── */
+.hiw-matrix-wrap {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 40px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.03);
+  margin-bottom: 72px;
+}
+
+.hiw-matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.hiw-matrix-table th {
+  padding: 16px 20px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #0E1B2E;
+  background: #F8FAFC;
+  border-bottom: 2px solid #E2E8F0;
+}
+
+.hiw-matrix-table td {
+  padding: 16px 20px;
+  font-size: 14px;
+  color: #334155;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.hiw-matrix-table tr:hover td {
+  background-color: #FAFCFE;
+}
+
+/* ── Interactive FAQ ── */
+.hiw-faq-section {
+  padding: 32px 0 64px;
+}
+
+.hiw-faq-list {
+  max-width: 860px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hiw-faq-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  overflow: hidden;
+  transition: all 0.2s ease;
+}
+
+.hiw-faq-card.open {
+  border-color: #FAA01C;
+  box-shadow: 0 8px 24px rgba(250, 160, 28, 0.08);
+}
+
+.hiw-faq-toggle {
+  width: 100%;
+  padding: 18px 22px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0E1B2E;
+}
+
+.hiw-faq-content {
+  padding: 0 22px 20px;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: #475569;
+}
+
+/* ── Bottom High Impact Launch CTA ── */
+.hiw-launch-cta {
+  background: linear-gradient(135deg, #0E1B2E 0%, #1E293B 100%);
+  border-radius: 24px;
+  padding: 60px 36px;
+  text-align: center;
+  color: #FFFFFF;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 72px;
+  box-shadow: 0 24px 60px -15px rgba(14, 27, 46, 0.4);
+}
+
+.hiw-launch-cta-glow {
+  position: absolute;
+  top: -80px;
+  right: -80px;
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(240, 33, 134, 0.3) 0%, transparent 70%);
+  pointer-events: none;
+}
+

@@ -127,6 +127,28 @@ class ItdNoticeController extends Controller
             'notice_file_path' => $filePath,
         ]);
 
+        if ($user) {
+            try {
+                app(\App\Services\NotificationService::class)->notify($user, [
+                    'type' => 'notice',
+                    'category' => 'itd_notice',
+                    'title' => "New ITD Notice u/s {$notice->section}",
+                    'message' => "Income Tax Notice DIN #{$notice->notice_din} received from CPC. Response deadline: {$notice->due_date}.",
+                    'action_url' => '/notices',
+                    'action_label' => 'View Notice Details',
+                    'priority' => 'urgent',
+                    'due_date' => $notice->due_date,
+                    'metadata' => [
+                        'key' => "notice_received_{$notice->id}",
+                        'notice_id' => $notice->id,
+                        'din' => $notice->notice_din,
+                    ],
+                ]);
+            } catch (\Throwable $e) {
+                \Log::warning("Notice notification failed: " . $e->getMessage());
+            }
+        }
+
         return response()->json([
             'status' => 'success',
             'message' => 'Notice successfully registered in the system.',
@@ -336,6 +358,29 @@ class ItdNoticeController extends Controller
     {
         $notice = ItdNotice::findOrFail($id);
         $user = $request->user();
+
+        $targetUser = $notice->user ?? $user;
+        if ($targetUser) {
+            try {
+                app(\App\Services\NotificationService::class)->notify($targetUser, [
+                    'type' => 'notice',
+                    'category' => 'itd_notice',
+                    'title' => "⚠️ Urgent: Compliance Deadline for Notice u/s {$notice->section}",
+                    'message' => "Compliance alert: Response for Notice DIN {$notice->notice_din} is due on {$notice->due_date}. Submit your reply to avoid penalties.",
+                    'action_url' => '/notices',
+                    'action_label' => 'Submit Response Now',
+                    'priority' => 'urgent',
+                    'due_date' => $notice->due_date,
+                    'metadata' => [
+                        'key' => "notice_reminder_{$notice->id}",
+                        'notice_id' => $notice->id,
+                        'din' => $notice->notice_din,
+                    ],
+                ]);
+            } catch (\Throwable $e) {
+                \Log::warning("Notification failed in sendReminder: " . $e->getMessage());
+            }
+        }
 
         return response()->json([
             'status' => 'success',

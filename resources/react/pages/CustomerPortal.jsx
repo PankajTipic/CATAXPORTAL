@@ -2,8 +2,12 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api/client";
 import logo from "../../../public/LOGO1.png";
+import NotificationCenter from "../components/NotificationCenter";
+import DocumentVaultModal from "../components/DocumentVaultModal";
+import UrgentReminderBanner from "../components/UrgentReminderBanner";
 
 export default function CustomerPortal() {
+  const [showVaultModal, setShowVaultModal] = useState(false);
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem("user") || "{}");
   const userPan = user.pan || localStorage.getItem("user_pan");
@@ -130,6 +134,31 @@ export default function CustomerPortal() {
             🏛️ Govt ITD Notices
           </button>
 
+          {/* Document Vault */}
+          <button
+            type="button"
+            onClick={() => setShowVaultModal(true)}
+            style={{
+              background: "#ecfdf5",
+              border: "1px solid #86efac",
+              color: "#166534",
+              fontWeight: "700",
+              fontSize: "12px",
+              padding: "6px 14px",
+              borderRadius: "20px",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              transition: "all 0.2s",
+            }}
+          >
+            📁 Document Vault
+          </button>
+
+          {/* Notification & Reminder Center */}
+          <NotificationCenter />
+
           <div style={{ textAlign: "right" }}>
             <div style={{ fontWeight: "700", color: "#1E293B", fontSize: "14px", display: "flex", alignItems: "center", gap: "6px" }}>
               <span style={{ fontSize: "16px" }}>&#128100;</span>
@@ -159,6 +188,7 @@ export default function CustomerPortal() {
           </button>
         </div>
       </nav>
+      <UrgentReminderBanner />
 
       {/* Main Content - Medium Size Single View */}
       <div
@@ -459,6 +489,11 @@ export default function CustomerPortal() {
           &#128274; Your selection is final and will be remembered every time you log in.
         </p>
       </div>
+      {/* Permanent Document Vault Modal */}
+      <DocumentVaultModal
+        visible={showVaultModal}
+        onClose={() => setShowVaultModal(false)}
+      />
     </div>
   );
 }

@@ -1087,14 +1087,14 @@ A TiQTAX tax specialist will call you at **+91 ${clean}** within 2 minutes to as
                 e.preventDefault();
                 handleSend();
               }}
-              className="tiq-bot-input-box"
+              className="tiq-bot-input-box tiq-bot-input-row"
             >
               <input
                 type="text"
                 placeholder="Ask any tax question or portal topic..."
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                className="tiq-bot-input-field"
+                className="tiq-bot-input-field tiq-bot-input"
               />
               <button
                 type="submit"
@@ -1105,8 +1105,9 @@ A TiQTAX tax specialist will call you at **+91 ${clean}** within 2 minutes to as
                 <Send size={15} />
               </button>
             </form>
-            <div className="tiq-bot-footer-footnote">
-              🔒 Powered by TiQTAX Tax Intelligence &bull; CBDT & ERI Compliant
+            <div className="tiq-bot-footer-footnote tiq-bot-disclaimer">
+              <Lock size={11} />
+              <span>Powered by TiQTAX Tax Intelligence &bull; CBDT & ERI Compliant</span>
             </div>
           </div>
         </div>

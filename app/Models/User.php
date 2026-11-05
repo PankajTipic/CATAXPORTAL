@@ -80,4 +80,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(ItrFiling::class);
     }
+
+    public function appNotifications()
+    {
+        return $this->hasMany(AppNotification::class);
+    }
 }

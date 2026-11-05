@@ -31,6 +31,11 @@ import {
   FileCheck2,
   BadgeCheck,
   Headset,
+  Coins,
+  UserCheck,
+  FileText,
+  HelpCircle,
+  Container,
 } from "lucide-react";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
@@ -333,40 +338,99 @@ const MARQUEE_ITEMS = [
   "Capital Gains", "Schedule FA", "DTAA Relief", "Notice Response", "Regime Optimiser",
 ];
 
-const STORY = [
+const FEATURES = [
   {
-    icon: Lock,
-    title: "Sign in securely",
-    desc: "Use your PAN and Income Tax e-filing password. Your session is encrypted end to end, and nothing is fetched until you consent.",
-    bullets: ["256-bit SSL in transit", "Explicit consent before any data fetch", "Credentials never stored in plain text"],
+    icon: Sparkles,
+    badge: "Zero Tax Jargon",
+    badgeClass: "ai-layman-badge-orange",
+    title: "We Speak Human, Not Tax Codes",
+    desc: "You don't need a finance degree. We translate complicated tax laws into easy everyday questions like 'Did you pay rent?' or 'Do you have health insurance?' and automatically claim your deductions.",
+    wide: true,
+    widget: "jargon",
   },
   {
-    icon: ScanLine,
-    title: "Fetch and reconcile",
-    desc: "AIS, TDS and Form 26AS are retrieved and matched automatically, so mismatches surface before you file.",
-    bullets: ["AIS and 26AS reconciled", "TDS mismatches flagged early", "Form 16 parsed in seconds"],
+    icon: Zap,
+    badge: "1-Click Auto-Fill",
+    badgeClass: "ai-layman-badge-pink",
+    title: "Drag, Drop & Done in 3 Seconds",
+    desc: "Skip typing 40+ boring numbers. Just drop your employer Form 16 PDF; our smart scanner auto-reads your salary, allowances, and tax deducted with 100% precision.",
+    wide: false,
+    widget: "form16",
   },
   {
     icon: Scale,
-    title: "Optimise your tax",
-    desc: "Old and new regimes are computed side by side with every eligible deduction applied.",
-    bullets: ["Sections 80C, 80D and HRA checked", "Line-by-line regime comparison", "Correct ITR form selected"],
+    badge: "Max Refund Guarantee",
+    badgeClass: "ai-layman-badge-green",
+    title: "Never Overpay a Single Rupee",
+    desc: "We calculate both Old and New Tax Regimes side-by-side for you and clearly highlight the one that puts the biggest refund back in your bank account.",
+    wide: false,
+    widget: "regime",
   },
   {
-    icon: FileCheck2,
-    title: "File and verify",
-    desc: "Review the final computation, submit the return, and keep the acknowledgement in one place.",
-    bullets: ["Review before submission", "Acknowledgement stored with your return", "Notice support if the department writes to you"],
+    icon: ShieldCheck,
+    badge: "100% Error Shield",
+    badgeClass: "ai-layman-badge-purple",
+    title: "Sleep Easy with Zero Notice Worries",
+    desc: "Every rupee is cross-checked against Government AIS and Form 26AS records before filing. If the tax office ever sends a query, our senior CAs reply on your behalf for free.",
+    wide: false,
+    widget: "notice",
+  },
+  {
+    icon: UserCheck,
+    badge: "Human Experts On Demand",
+    badgeClass: "ai-layman-badge-orange",
+    title: "Real Chartered Accountants When You Want Help",
+    desc: "Never feel stranded. If you have stock trading, mutual funds, freelance income, or sold a house, a verified senior Chartered Accountant (FCA) is ready to review and file your return for you.",
+    wide: true,
+    widget: "ca",
+  },
+  {
+    icon: Coins,
+    badge: "Fast Bank Deposit",
+    badgeClass: "ai-layman-badge-green",
+    title: "Direct Bank Refund in 48 to 72 Hours",
+    desc: "Instant 10-second Aadhaar OTP verification. No physical paper forms, no couriers to Bangalore. Approved refunds are credited directly into your validated bank account.",
+    wide: false,
+    widget: "refund",
   },
 ];
 
-const FEATURES = [
-  { icon: Zap, title: "Instant Form 16 parsing", desc: "Upload once. Salary, allowances and deductions fill in automatically.", wide: true },
-  { icon: ShieldCheck, title: "Zero-defect checks", desc: "Every computation is validated against current CBDT rules before filing." },
-  { icon: Scale, title: "Regime optimiser", desc: "Old and new regimes compared line by line so you keep more of your income." },
-  { icon: ScanLine, title: "Smart ITR selection", desc: "We pick ITR-1 to ITR-4 based on the income sources in your records." },
-  { icon: Headset, title: "CA on demand", desc: "Hand your return to a senior Chartered Accountant who prepares and files it.", wide: true },
-  { icon: BadgeCheck, title: "Notice support", desc: "Draft responses and guidance for scrutiny or defect notices." },
+const OPERATIONAL_SERVICES = [
+  {
+    icon: FileText,
+    badge: "Form 1 to 4",
+    title: "Guided ITR Form Selection",
+    desc: "Interactive tax diagnostics that map your specific salary, freelancing, and capital gains to the correct official ITR form (ITR-1, 2, 3, or 4) without guesswork.",
+    features: ["Zero form confusion", "Multi-income detection", "Instant AY 2026-27 routing"],
+  },
+  {
+    icon: ScanLine,
+    badge: "Automated OCR",
+    title: "Document Collection & Verification",
+    desc: "Single-point upload for Form 16 Part A/B, Annual Information Statement (AIS), Form 26AS, and broker capital gains statements with automated 256-bit validation.",
+    features: ["Form 16 PDF parsing", "AIS & 26AS reconciliation", "Broker P&L auto-sync"],
+  },
+  {
+    icon: Scale,
+    badge: "Budget 2026",
+    title: "Tax Regime Comparison",
+    desc: "Side-by-side break-even analysis calculating tax liability under both Old and New Tax Regimes to ensure you claim every deduction and maximize your net bank refund.",
+    features: ["Section 87A rebate calculation", "80C, 80D, HRA optimization", "Instant savings recommendation"],
+  },
+  {
+    icon: Zap,
+    badge: "Direct ITD Gateway",
+    title: "Tax Computation & Filing Support",
+    desc: "Comprehensive tax liability computation, automated interest check (234A/B/C), Aadhaar OTP e-verification, and instant delivery of the official ITR-V acknowledgement.",
+    features: ["Zero-defect validation checks", "Instant Aadhaar OTP e-sign", "Downloadable ITR-V Ack"],
+  },
+  {
+    icon: ShieldCheck,
+    badge: "Chartered Accountants",
+    title: "Professional Assistance for Complex Matters",
+    desc: "Direct access to practicing FCA Chartered Accountants for high-value portfolio review, foreign RSUs/ESOPs, business audit (Section 44AB), and department notice handling.",
+    features: ["1-on-1 CA consultation", "Foreign assets (Schedule FA)", "Notice defense representation"],
+  },
 ];
 
 const PERSONAS = [
@@ -413,12 +477,38 @@ const FILTERS = [
 ];
 
 const FAQS = [
-  { q: "Which ITR form should I file for AY 2026-27?", a: "Salary income with one house property and interest up to ₹50 lakhs usually means ITR-1. Capital gains or multiple house properties point to ITR-2. Business or professional income, including F&O or freelancing, goes to ITR-3 or ITR-4. TiQTAX selects the right form from your income sources." },
-  { q: "How does TiQTAX read my Form 16?", a: "We parse Part A and Part B directly. Salary breakdown, Section 10 allowances, Chapter VI-A deductions and TDS are extracted without manual entry." },
-  { q: "Should I choose the new or old tax regime?", a: "The new regime has lower slabs and a standard deduction. The old regime can save more if you claim large HRA, home loan interest or 80C and 80D deductions. TiQTAX computes both and recommends the better option." },
-  { q: "How does hiring a CA work?", a: "You upload your documents, a senior CA prepares the computation and shares a draft for your approval, and the return is then filed with the Income Tax Department." },
-  { q: "Is my PAN and financial data safe?", a: "Data is encrypted in transit with 256-bit SSL and handled under e-Return Intermediary (ERI) guidelines. Your data is not shared with third parties." },
-  { q: "What is Notice Protect?", a: "If you receive a notice under Section 143(1), 139(9) or 148, our tax team helps draft the response and supports you through resolution." },
+  {
+    q: "What documents are required to file an ITR?",
+    a: "It depends on your income sources and claims. TIQTAX should show a personalised checklist after asking relevant questions.",
+  },
+  {
+    q: "How do I choose the correct ITR form?",
+    a: "Answer the guided questions. The system should check your facts against the applicable assessment-year rules and flag uncertain cases.",
+  },
+  {
+    q: "What is the difference between AIS and Form 26AS?",
+    a: "They provide tax-related information from different reporting perspectives. Review both and resolve material mismatches before filing.",
+  },
+  {
+    q: "Can I compare the old and new tax regimes?",
+    a: "Yes, where the comparison feature is available. Results should use the applicable assessment-year rules and your eligible deductions.",
+  },
+  {
+    q: "Can I get help from a tax professional?",
+    a: "Yes. Use the Hire an Agent or Talk to a Tax Expert option when available.",
+  },
+  {
+    q: "How can I track filing status?",
+    a: "Sign in to your TIQTAX dashboard to view the status shown by the platform.",
+  },
+  {
+    q: "What if my documents contain conflicting information?",
+    a: "You may be asked to clarify the difference or provide supporting evidence. Some cases may require professional review.",
+  },
+  {
+    q: "How do I access my ITR acknowledgement?",
+    a: "Once filing and the relevant processing step are completed, the acknowledgement should be made available through your account where supported.",
+  },
 ];
 
 /* ─────────────────────────── Page ─────────────────────────── */
@@ -431,21 +521,10 @@ export default function Home() {
   const [pan, setPan] = useState("");
   const [persona, setPersona] = useState("all");
   const [openFaq, setOpenFaq] = useState(0);
-  const [storyStep, setStoryStep] = useState(0);
-  const [autoPlayStory, setAutoPlayStory] = useState(true);
 
   const { scrollY } = useScroll();
   const orbY = useTransform(scrollY, [0, 900], [0, 180]);
   const mockY = useTransform(scrollY, [0, 700], [0, -60]);
-
-  // Auto-advance step smoothly; pauses when user hovers or clicks
-  useEffect(() => {
-    if (!autoPlayStory) return;
-    const interval = setInterval(() => {
-      setStoryStep((prev) => (prev + 1) % STORY.length);
-    }, 4500);
-    return () => clearInterval(interval);
-  }, [autoPlayStory]);
 
   const goFile = () => navigate(isLoggedIn ? "/customer-portal" : "/login");
 
@@ -459,10 +538,9 @@ export default function Home() {
     persona === "all" ? PERSONAS : PERSONAS.filter((p) => p.group === persona);
   const activePersona = visiblePersonas[0];
 
-  const StoryIcon = STORY[storyStep].icon;
-
   return (
-    <div className="ai-root">
+    
+    <div className="ai-root ">
       <div className="ai-mesh" aria-hidden="true" />
       <div className="ai-noise" aria-hidden="true" />
       <Navbar onOpenLogin={() => navigate("/login")} />
@@ -623,109 +701,215 @@ export default function Home() {
         </div>
       </div>
 
-      {/* ═══════════════════════════ HOW IT WORKS (4 STEPS) ═══════════════════════════ */}
-      <section className="ai-section ai-workflow-section" id="how-it-works">
-        <div className="ai-container ai-story-grid">
-          <div className="ai-story-list">
-            <Reveal>
-              <span className="ai-eyebrow">How it works</span>
-              <h2 className="ai-h2">From sign-in to e-filed, in four steps.</h2>
-              <p className="ai-lead ai-left">
-                Reconcile your tax data, compare old vs new regimes, and file with complete confidence.
-              </p>
-            </Reveal>
-
-            <ol
-              className="ai-story-steps"
-              onMouseEnter={() => setAutoPlayStory(false)}
-              onMouseLeave={() => setAutoPlayStory(true)}
-            >
-              {STORY.map((s, i) => (
-                <li
-                  key={s.title}
-                  className={`ai-story-step ${i === storyStep ? "active" : ""} ${i < storyStep ? "done" : ""}`}
-                  onClick={() => {
-                    setStoryStep(i);
-                    setAutoPlayStory(false);
-                  }}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Step ${i + 1}: ${s.title}`}
-                >
-                  <span className="ai-story-num">0{i + 1}</span>
-                  <div>
-                    <h3 className="ai-h3">{s.title}</h3>
-                    <p className="ai-muted">{s.desc}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          <div className="ai-story-stage">
-            <div className="ai-conic">
-              <div className="ai-conic-inner ai-workflow-card-inner">
-                {/* Real Fresh 3D Isometric Workflow Graphic */}
-                <div className="ai-workflow-preview-wrap">
-                  <img
-                    src="/tiqtax_features_flow.jpg"
-                    alt="Income Tax 4-Step E-Filing Pipeline"
-                    className="ai-workflow-preview-img"
-                  />
-                  <div className="ai-workflow-stage-pill">
-                    <CheckCircle2 size={13} color="#10B981" />
-                    <span>STEP {storyStep + 1} OF 4 ACTIVE</span>
-                  </div>
-                </div>
-
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={storyStep}
-                    initial={{ opacity: 0, y: 16 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -16 }}
-                    transition={{ duration: 0.35, ease: EASE }}
-                    className="ai-story-card"
-                  >
-                    <div className="ai-story-card-top">
-                      <div className="ai-story-icon"><StoryIcon size={24} /></div>
-                      <div>
-                        <span className="ai-story-counter">Step {storyStep + 1} of {STORY.length}</span>
-                        <h3 className="ai-story-title">{STORY[storyStep].title}</h3>
-                      </div>
-                    </div>
-                    <ul className="ai-story-bullets">
-                      {STORY[storyStep].bullets.map((b) => (
-                        <li key={b}><CheckCircle2 size={16} /> {b}</li>
-                      ))}
-                    </ul>
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════ FEATURES BENTO ═══════════════════════════ */}
-      <section className="ai-section">
+      {/* ═══════════════════════════ WHY TIQTAX (LAYMAN-FRIENDLY & PROFESSIONAL) ═══════════════════════════ */}
+      <section className="ai-section" id="why-tiqtax">
         <div className="ai-container">
           <Reveal className="ai-section-head">
-            <span className="ai-eyebrow">Why TiQTAX</span>
-            <h2 className="ai-h2">Engineered for accuracy at every step.</h2>
-            <p className="ai-lead">Every feature is designed to reduce manual work and remove avoidable errors.</p>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "10px", flexWrap: "wrap", justifyContent: "center", marginBottom: "14px" }}>
+              <span className="ai-eyebrow" style={{ margin: 0 }}>Why 5,00,000+ Indians Choose TiQTAX</span>
+              <span style={{ fontSize: "11.5px", fontWeight: "800", color: "#065F46", background: "rgba(16, 185, 129, 0.12)", border: "1px solid rgba(16, 185, 129, 0.3)", padding: "3px 12px", borderRadius: "9999px", display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                <CheckCircle2 size={13} color="#10B981" /> Show only verified capabilities
+              </span>
+            </div>
+            <h2 className="ai-h2">Taxes made so simple, anyone can file in 3 minutes.</h2>
+            <p className="ai-lead" style={{ maxWidth: "840px", margin: "0 auto", lineHeight: "1.7" }}>
+              A guided process, organised document management and access to professional support help you understand what information is required at each step.
+            </p>
           </Reveal>
 
+          {/* Quick Layman Reality Check (Before vs After) */}
+          <Reveal className="ai-layman-comparison-wrap">
+            <div className="ai-layman-compare-card ai-layman-compare-old">
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#991B1B", fontWeight: "800", fontSize: "14px", textTransform: "uppercase", marginBottom: "12px" }}>
+                <span>❌ The Stressful Old Way</span>
+              </div>
+              <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "10px", fontSize: "13.5px", color: "#7F1D1D" }}>
+                <li style={{ display: "flex", gap: "8px" }}>• Confusing tax codes like 80CCD, 10(13A), and 24(b)</li>
+                <li style={{ display: "flex", gap: "8px" }}>• Manual calculations that lead to penalty notices</li>
+                <li style={{ display: "flex", gap: "8px" }}>• Guessing between Old &amp; New Regime and losing refunds</li>
+                <li style={{ display: "flex", gap: "8px" }}>• Expensive local agents charging ₹3,000+ with zero guarantee</li>
+              </ul>
+            </div>
+
+            <div className="ai-layman-compare-card ai-layman-compare-tiqtax">
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#065F46", fontWeight: "800", fontSize: "14px", textTransform: "uppercase", marginBottom: "12px" }}>
+                <span>✅ The Simple TiQTAX Way</span>
+              </div>
+              <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "10px", fontSize: "13.5px", color: "#047857" }}>
+                <li style={{ display: "flex", gap: "8px" }}>✓ Plain English questions anyone can answer — zero jargon</li>
+                <li style={{ display: "flex", gap: "8px" }}>✓ Drag &amp; drop Form 16 — auto-filled in 3 seconds with 0 typos</li>
+                <li style={{ display: "flex", gap: "8px" }}>✓ Automatic maximum refund comparison saves you thousands</li>
+                <li style={{ display: "flex", gap: "8px" }}>✓ Real Chartered Accountants ready to help + 100% Notice Shield</li>
+              </ul>
+            </div>
+          </Reveal>
+
+          {/* 6 Layman-Friendly Bento Feature Cards */}
           <div className="ai-bento">
             {FEATURES.map((f, i) => {
               const Icon = f.icon;
               return (
                 <Reveal key={f.title} delay={i * 0.06} className={f.wide ? "ai-bento-wide" : ""}>
                   <TiltCard className="ai-glass-light ai-bento-card" max={5}>
-                    <div className="ai-feature-icon"><Icon size={20} /></div>
-                    <h3 className="ai-h3">{f.title}</h3>
-                    <p className="ai-muted">{f.desc}</p>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "14px" }}>
+                      <div className="ai-feature-icon" style={{ margin: 0 }}>
+                        <Icon size={22} />
+                      </div>
+                      <span className={`ai-layman-badge ${f.badgeClass}`}>{f.badge}</span>
+                    </div>
+
+                    <h3 className="ai-h3" style={{ fontSize: "20px", marginBottom: "8px" }}>{f.title}</h3>
+                    <p className="ai-muted" style={{ lineHeight: "1.6" }}>{f.desc}</p>
+
+                    {/* Interactive Layman Visual Micro-Widgets */}
+                    {f.widget === "jargon" && (
+                      <div className="ai-layman-preview-box">
+                        <div style={{ fontSize: "12px", color: "#64748B", fontWeight: "600", marginBottom: "6px" }}>
+                          EXAMPLE: SIMPLE QUESTION WE ASK YOU
+                        </div>
+                        <div style={{ fontSize: "13.5px", fontWeight: "700", color: "#0E1B2E", marginBottom: "8px" }}>
+                          "Did you pay health insurance premiums for self or parents?"
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                          <span style={{ background: "#ECFDF5", color: "#059669", padding: "4px 10px", borderRadius: "6px", fontSize: "12px", fontWeight: "700" }}>
+                            ✓ Yes: Claimed ₹25,000 u/s 80D
+                          </span>
+                          <span style={{ fontSize: "12px", color: "#047857", fontWeight: "600" }}>
+                            → You saved ₹7,800 Tax!
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {f.widget === "form16" && (
+                      <div className="ai-layman-preview-box">
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "12.5px" }}>
+                          <span style={{ fontWeight: "700", color: "#0E1B2E" }}>📄 Form16_FY2025-26.pdf</span>
+                          <span style={{ color: "#059669", fontWeight: "800", fontSize: "11px" }}>✓ Auto-Parsed</span>
+                        </div>
+                        <div style={{ display: "flex", gap: "8px", marginTop: "8px", fontSize: "11px", color: "#64748B" }}>
+                          <span>Salary: ₹14.5L</span> • <span>HRA: ₹1.8L</span> • <span>TDS: ₹88.4k</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {f.widget === "regime" && (
+                      <div className="ai-layman-preview-box" style={{ background: "#ECFDF5", border: "1px solid #A7F3D0" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "12px", marginBottom: "4px" }}>
+                          <span style={{ color: "#64748B" }}>Old Tax: ₹62,400</span>
+                          <span style={{ color: "#059669", fontWeight: "800" }}>New Tax: ₹38,100</span>
+                        </div>
+                        <div style={{ fontSize: "13px", fontWeight: "800", color: "#065F46" }}>
+                          🎉 You Save ₹24,300 with New Regime!
+                        </div>
+                      </div>
+                    )}
+
+                    {f.widget === "notice" && (
+                      <div className="ai-layman-preview-box" style={{ background: "#F5F3FF", border: "1px solid #DDD6FE" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", fontWeight: "700", color: "#6D28D9" }}>
+                          <ShieldCheck size={16} /> Notice Protection Guarantee
+                        </div>
+                        <div style={{ fontSize: "12px", color: "#5B21B6", marginTop: "3px" }}>
+                          Senior CAs reply to any department queries on your behalf for free.
+                        </div>
+                      </div>
+                    )}
+
+                    {f.widget === "ca" && (
+                      <div className="ai-layman-preview-box" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                        <img
+                          src="/tiqtax_ca_pair.jpg"
+                          alt="CA Partner"
+                          style={{ width: "42px", height: "42px", borderRadius: "10px", objectFit: "cover" }}
+                        />
+                        <div style={{ flexGrow: 1 }}>
+                          <div style={{ fontSize: "13px", fontWeight: "800", color: "#0E1B2E" }}>
+                            CA Nikhil Sharma (FCA)
+                          </div>
+                          <div style={{ fontSize: "11.5px", color: "#059669", fontWeight: "600" }}>
+                            "I found ₹14,000 extra deductions for you!"
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => navigate("/agent/hire")}
+                          style={{
+                            background: "#0E1B2E",
+                            color: "#FFFFFF",
+                            border: "none",
+                            borderRadius: "6px",
+                            padding: "6px 12px",
+                            fontSize: "12px",
+                            fontWeight: "700",
+                            cursor: "pointer",
+                          }}
+                        >
+                          Talk to CA →
+                        </button>
+                      </div>
+                    )}
+
+                    {f.widget === "refund" && (
+                      <div className="ai-layman-preview-box">
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "12.5px" }}>
+                          <span style={{ color: "#64748B" }}>Approved Refund:</span>
+                          <strong style={{ color: "#059669", fontSize: "14px" }}>₹45,600 Credited</strong>
+                        </div>
+                        <div style={{ fontSize: "11px", color: "#64748B", marginTop: "4px" }}>
+                          Direct ECS Bank Transfer via CPC 3.0
+                        </div>
+                      </div>
+                    )}
                   </TiltCard>
+                </Reveal>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ═══════════════════════════ OUR SERVICES & GUIDED WORKFLOW SHOWCASE ═══════════════════════════ */}
+      <section className="ai-services-section" id="services">
+        <div className="ai-container">
+          <Reveal className="ai-section-head">
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "10px", flexWrap: "wrap", justifyContent: "center", marginBottom: "14px" }}>
+              <span className="ai-eyebrow" style={{ margin: 0, background: "#EFF6FF", color: "#1D4ED8", borderColor: "#BFDBFE" }}>
+                Our Core Services
+              </span>
+              <span style={{ fontSize: "11.5px", fontWeight: "800", color: "#065F46", background: "rgba(16, 185, 129, 0.12)", border: "1px solid rgba(16, 185, 129, 0.3)", padding: "3px 12px", borderRadius: "9999px", display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                <CheckCircle2 size={13} color="#10B981" /> Display only services currently operational and available
+              </span>
+            </div>
+            <h2 className="ai-h2">Income Tax Return filing assistance.</h2>
+            <p className="ai-lead" style={{ maxWidth: "820px", margin: "0 auto", lineHeight: "1.7" }}>
+              Guided ITR form selection; document collection and verification; tax regime comparison; tax computation and filing support; professional assistance for complex matters.
+            </p>
+          </Reveal>
+
+          {/* 5 Operational Services Cards Grid */}
+          <div className="ai-services-grid">
+            {OPERATIONAL_SERVICES.map((srv, idx) => {
+              const Icon = srv.icon;
+              return (
+                <Reveal key={srv.title} delay={idx * 0.08}>
+                  <div className="ai-service-card">
+                    <div className="ai-service-card-top">
+                      <div className="ai-service-icon-box">
+                        <Icon size={20} />
+                      </div>
+                      <span className="ai-service-badge">{srv.badge}</span>
+                    </div>
+                    <h3 className="ai-service-title">{srv.title}</h3>
+                    <p className="ai-service-desc">{srv.desc}</p>
+                    <ul className="ai-service-points">
+                      {srv.features.map((f) => (
+                        <li key={f}>
+                          <CheckCircle2 size={14} color="#10B981" />
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </Reveal>
               );
             })}
@@ -895,7 +1079,7 @@ export default function Home() {
       </section>
 
       {/* ═══════════════════════════ FAQ ═══════════════════════════ */}
-      <section className="ai-section">
+      <section className="ai-section" id="faqs">
         <div className="ai-container ai-faq-wrap">
           <Reveal className="ai-section-head">
             <span className="ai-eyebrow">FAQ</span>
@@ -962,5 +1146,6 @@ export default function Home() {
 
       <Footer />
     </div>
+    
   );
 }

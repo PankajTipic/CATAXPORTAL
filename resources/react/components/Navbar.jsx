@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronDown,
@@ -17,9 +17,11 @@ import {
   PhoneCall,
   Lock,
 } from "lucide-react";
+import NotificationCenter from "./NotificationCenter";
 
 export default function Navbar({ onOpenLogin }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState(null); // 'products' | 'tools' | 'ca'
@@ -45,6 +47,7 @@ export default function Navbar({ onOpenLogin }) {
           position: "fixed",
           top: 0,
           left: 0,
+          right: 0,
           zIndex: 1001,
         }}
       />
@@ -112,74 +115,59 @@ export default function Navbar({ onOpenLogin }) {
                 textDecoration: "none",
                 fontSize: "14px",
                 fontWeight: "600",
-                color: "#334155",
+                color: location.pathname === "/" ? "#FB923C" : "#334155",
                 transition: "color 0.15s",
               }}
               onMouseEnter={(e) => (e.currentTarget.style.color = "#FB923C")}
-              onMouseLeave={(e) => (e.currentTarget.style.color = "#334155")}
+              onMouseLeave={(e) => (e.currentTarget.style.color = location.pathname === "/" ? "#FB923C" : "#334155")}
             >
               Home
             </Link>
 
-            <a
-              href="#services"
+            <Link
+              to="/income-tax-return"
               style={{
                 textDecoration: "none",
                 fontSize: "14px",
                 fontWeight: "600",
-                color: "#334155",
+                color: location.pathname === "/income-tax-return" ? "#FB923C" : "#334155",
                 transition: "color 0.15s",
               }}
               onMouseEnter={(e) => (e.currentTarget.style.color = "#FB923C")}
-              onMouseLeave={(e) => (e.currentTarget.style.color = "#334155")}
+              onMouseLeave={(e) => (e.currentTarget.style.color = location.pathname === "/income-tax-return" ? "#FB923C" : "#334155")}
             >
               Income Tax Return
-            </a>
+            </Link>
 
-            <a
-              href="#how-it-works"
+            <Link
+              to="/how-it-works"
               style={{
                 textDecoration: "none",
                 fontSize: "14px",
                 fontWeight: "600",
-                color: "#334155",
+                color: location.pathname === "/how-it-works" ? "#FB923C" : "#334155",
                 transition: "color 0.15s",
               }}
               onMouseEnter={(e) => (e.currentTarget.style.color = "#FB923C")}
-              onMouseLeave={(e) => (e.currentTarget.style.color = "#334155")}
+              onMouseLeave={(e) => (e.currentTarget.style.color = location.pathname === "/how-it-works" ? "#FB923C" : "#334155")}
             >
               How It Works
-            </a>
+            </Link>
 
-            <a
-              href="#faqs"
+            <Link
+              to="/contact"
               style={{
                 textDecoration: "none",
                 fontSize: "14px",
                 fontWeight: "600",
-                color: "#334155",
+                color: location.pathname === "/contact" ? "#FB923C" : "#334155",
                 transition: "color 0.15s",
               }}
               onMouseEnter={(e) => (e.currentTarget.style.color = "#FB923C")}
-              onMouseLeave={(e) => (e.currentTarget.style.color = "#334155")}
-            >
-              FAQs
-            </a>
-
-            <a
-              href="#contact"
-              style={{
-                textDecoration: "none",
-                fontSize: "14px",
-                fontWeight: "600",
-                color: "#334155",
-                transition: "color 0.15s",
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = "#FB923C")}
-              onMouseLeave={(e) => (e.currentTarget.style.color = "#334155")}
+              onMouseLeave={(e) => (e.currentTarget.style.color = location.pathname === "/contact" ? "#FB923C" : "#334155")}
             >
               Contact Us
-            </a>
+            </Link>
           </nav>
 
           {/* Right Action Buttons */}
@@ -204,6 +192,9 @@ export default function Navbar({ onOpenLogin }) {
             >
               <Briefcase size={14} /> Tax Firm Portal
             </Link>
+
+            {/* Notification Bell for Logged In User */}
+            {isLoggedIn && <NotificationCenter />}
 
             {/* Login button */}
             {isLoggedIn ? (
@@ -326,7 +317,21 @@ export default function Navbar({ onOpenLogin }) {
             >
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                 <Link
-                  to="/login"
+                  to="/income-tax-return"
+                  onClick={() => setMobileMenuOpen(false)}
+                  style={{ textDecoration: "none", color: "#FB923C", fontWeight: "700", fontSize: "15px" }}
+                >
+                  📑 Income Tax Return (Guide & Benefits)
+                </Link>
+                <Link
+                  to="/how-it-works"
+                  onClick={() => setMobileMenuOpen(false)}
+                  style={{ textDecoration: "none", color: "#0E1B2E", fontWeight: "700", fontSize: "15px" }}
+                >
+                  ⚙️ How It Works (Self-File &amp; Hire CA)
+                </Link>
+                <Link
+                  to="/customer-portal"
                   onClick={() => setMobileMenuOpen(false)}
                   style={{ textDecoration: "none", color: "#0E1B2E", fontWeight: "600", fontSize: "15px" }}
                 >
@@ -352,6 +357,13 @@ export default function Navbar({ onOpenLogin }) {
                   style={{ textDecoration: "none", color: "#0E1B2E", fontWeight: "600", fontSize: "15px" }}
                 >
                   🏛️ ITD Notice Management
+                </Link>
+                <Link
+                  to="/contact"
+                  onClick={() => setMobileMenuOpen(false)}
+                  style={{ textDecoration: "none", color: "#0E1B2E", fontWeight: "600", fontSize: "15px" }}
+                >
+                  📞 Contact Support &amp; Helpdesk
                 </Link>
                 <a
                   href="#calculator-section"

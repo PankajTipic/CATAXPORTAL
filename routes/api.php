@@ -81,6 +81,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // ITR Preparation, Data Fetch & Submission
     Route::get('/itr/data', [ITRController::class, 'getData']);
     Route::post('/itr/submit', [ITRController::class, 'submit']);
+    Route::get('/itr/history', [ITRController::class, 'history']);
+    Route::get('/itr/filings/{id}/json', [ITRController::class, 'downloadJson']);
 
     Route::get('/tax-profile', [TaxProfileController::class, 'show']);
     Route::post('/tax-profile', [TaxProfileController::class, 'upsert']);
@@ -94,8 +96,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/documents', [DocumentController::class, 'index']);
     Route::post('/documents', [DocumentController::class, 'store']);
+    Route::post('/documents/vault/use/{id}', [DocumentController::class, 'useDocument']);
     Route::get('/documents/{document}/download', [DocumentController::class, 'download']);
     Route::delete('/documents/{document}', [DocumentController::class, 'destroy']);
+    Route::get('/admin/clients/{id}/vault', [DocumentController::class, 'clientVault']);
 
     Route::get('/form16', [Form16Controller::class, 'index']);
     Route::post('/form16', [Form16Controller::class, 'store']);
@@ -188,6 +192,13 @@ Route::post('/agent-requests/{id}/demo-client-approve', [\App\Http\Controllers\A
     Route::post('/admin/coupons', [\App\Http\Controllers\Api\PaymentController::class, 'saveCoupon']);
     Route::delete('/admin/coupons/{id}', [\App\Http\Controllers\Api\PaymentController::class, 'deleteCoupon']);
     Route::patch('/admin/coupons/{id}/toggle', [\App\Http\Controllers\Api\PaymentController::class, 'toggleCoupon']);
+
+    // --- NOTIFICATIONS & REMINDERS CENTER ---
+    Route::get('/notifications', [\App\Http\Controllers\Api\NotificationController::class, 'index']);
+    Route::post('/notifications/{id}/read', [\App\Http\Controllers\Api\NotificationController::class, 'markAsRead']);
+    Route::post('/notifications/read-all', [\App\Http\Controllers\Api\NotificationController::class, 'markAllAsRead']);
+    Route::post('/notifications/{id}/dismiss', [\App\Http\Controllers\Api\NotificationController::class, 'dismiss']);
+    Route::post('/notifications/seed-sample', [\App\Http\Controllers\Api\NotificationController::class, 'seedSampleReminders']);
 });
 
 

@@ -14,6 +14,11 @@ import AgentChat from "../components/AgentChat";
 import ContactUsModal from "../components/ContactUsModal";
 import TaxComputationDossier from "../components/TaxComputationDossier";
 import ItrInfoForm from "../pages/Itrinfoform";
+import NotificationCenter from "../components/NotificationCenter";
+import DocumentVaultModal from "../components/DocumentVaultModal";
+import PastItrHistoryModal from "../components/PastItrHistoryModal";
+import UrgentReminderBanner from "../components/UrgentReminderBanner";
+import RemindersSummaryCard from "../components/RemindersSummaryCard";
 import logo from "../../../public/LOGO1.png";
 
 export default function HireAgent() {
@@ -221,6 +226,27 @@ export default function HireAgent() {
   const [payments, setPayments] = useState({});
   const [caPaymentProcessing, setCaPaymentProcessing] = useState(false);
   const [eVerifications, setEVerifications] = useState({});
+
+  // ── Document Vault Integration ──
+  const [showVaultModal, setShowVaultModal] = useState(false);
+  const [vaultSelectTarget, setVaultSelectTarget] = useState(null);
+  const [selectedVaultDocs, setSelectedVaultDocs] = useState([]);
+
+  // ── Past Filed ITR Returns State ──
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [pastFilingsCount, setPastFilingsCount] = useState(0);
+
+  useEffect(() => {
+    let isMounted = true;
+    api.get("/itr/history")
+      .then((res) => {
+        if (isMounted && res.data?.data) {
+          setPastFilingsCount(res.data.data.length);
+        }
+      })
+      .catch(() => {});
+    return () => { isMounted = false; };
+  }, []);
 
   // ── Case Onboarding States ──
   const [onboardingDocs, setOnboardingDocs] = useState({
@@ -612,6 +638,19 @@ export default function HireAgent() {
       selectedSources.forEach((src) => formData.append("income_sources[]", src));
       files.forEach((file) => {
         formData.append("documents[]", file);
+        // Auto-save uploaded file to user's permanent Document Vault
+        try {
+          const vFd = new FormData();
+          vFd.append("document", file);
+          vFd.append("title", file.name);
+          vFd.append("assessment_year", assessmentYear);
+          vFd.append("source", "hire_ca");
+          vFd.append("type", "other");
+          api.post("/documents", vFd, { headers: { "Content-Type": "multipart/form-data" } }).catch(() => {});
+        } catch (_) {}
+      });
+      selectedVaultDocs.forEach((vDoc) => {
+        formData.append("vault_document_ids[]", vDoc.id);
       });
 
       try {
@@ -810,6 +849,59 @@ export default function HireAgent() {
                 <span className="d-none d-sm-inline">Support</span>
               </button>
 
+              {/* Document Vault */}
+              <button
+                onClick={() => { setVaultSelectTarget('view'); setShowVaultModal(true); }}
+                style={{
+                  background: "rgba(10, 142, 75, 0.08)",
+                  border: "1px solid rgba(10, 142, 75, 0.25)",
+                  color: "#0A8E4B",
+                  padding: "6px 12px",
+                  borderRadius: "20px",
+                  fontSize: "12px",
+                  fontWeight: "700",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "4px",
+                }}
+              >
+                <span>📁</span>
+                <span className="d-none d-sm-inline">Document Vault</span>
+                <span className="d-inline d-sm-none">Vault</span>
+              </button>
+
+              {/* Past Filed ITRs */}
+              <button
+                onClick={() => setShowHistoryModal(true)}
+                style={{
+                  background: "rgba(30, 64, 175, 0.08)",
+                  border: "1.5px solid rgba(30, 64, 175, 0.25)",
+                  color: "#1E40AF",
+                  padding: "6px 14px",
+                  borderRadius: "20px",
+                  fontSize: "12px",
+                  fontWeight: "800",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "5px",
+                  transition: "all 0.15s ease",
+                }}
+              >
+                <span style={{ fontSize: "14px" }}>📜</span>
+                <span className="d-none d-sm-inline">Past Filed Returns</span>
+                <span className="d-inline d-sm-none">Past ITRs</span>
+                {pastFilingsCount > 0 && (
+                  <span style={{ background: "#1E40AF", color: "#fff", fontSize: "10px", padding: "1px 6px", borderRadius: "10px" }}>
+                    {pastFilingsCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Notification & Reminder Center */}
+              <NotificationCenter />
+
               {/* User Avatar Circle */}
               <div ref={profileDropdownRef} style={{ position: "relative" }}>
                 <button
@@ -883,8 +975,11 @@ export default function HireAgent() {
           </div>
         </CContainer>
       </nav>
+      <UrgentReminderBanner track="hire_ca" />
 
       <CContainer className="mt-4">
+        {/* CA-Specific Action Items & Requests */}
+        <RemindersSummaryCard track="hire_ca" />
 
         {/* ════ 3-COLUMN DASHBOARD LAYOUT ════
             Left: Dedicated Cases Sidebar (Increments smoothly)
@@ -1293,7 +1388,41 @@ export default function HireAgent() {
                         </div>
                         <div>
                           <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b" }}>DOCUMENTS SENT</div>
-                          <div style={{ fontSize: "13px", fontWeight: "800", color: "#0A8E4B" }}>{(currentCase?.details?.customer_documents || []).length || 1} file(s) attached</div>
+                          <div className="d-flex align-items-center gap-2">
+                            <div style={{ fontSize: "13px", fontWeight: "800", color: "#0A8E4B" }}>{(currentCase?.details?.customer_documents || []).length || 1} file(s) attached</div>
+                            <button
+                              type="button"
+                              onClick={() => { setVaultSelectTarget('view'); setShowVaultModal(true); }}
+                              style={{
+                                background: "#f0fdf4",
+                                border: "1px solid #86efac",
+                                color: "#166534",
+                                fontSize: "11px",
+                                fontWeight: "800",
+                                padding: "2px 8px",
+                                borderRadius: "6px",
+                                cursor: "pointer",
+                              }}
+                            >
+                              📁 Open Vault
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowHistoryModal(true)}
+                              style={{
+                                background: "#eff6ff",
+                                border: "1px solid #93c5fd",
+                                color: "#1e40af",
+                                fontSize: "11px",
+                                fontWeight: "800",
+                                padding: "2px 8px",
+                                borderRadius: "6px",
+                                cursor: "pointer",
+                              }}
+                            >
+                              📜 Past Filed ITRs
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -1850,13 +1979,31 @@ export default function HireAgent() {
                     </CCol>
 
                     <CCol md={12}>
-                      <div className="d-flex justify-content-between align-items-center mb-1">
+                      <div className="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
                         <label style={{ fontWeight: "700", fontSize: "13px", color: "#252525", margin: 0 }}>
-                          Upload Form 16 &amp; Tax Documents (Optional - Form 16, Capital Gains, Statements)
+                          Upload Form 16 &amp; Tax Documents (Optional)
                         </label>
-                        <span style={{ fontSize: "11.5px", color: "#0A8E4B", fontWeight: "700" }}>
-                          Auto-extracts Income Sources
-                        </span>
+                        <div className="d-flex align-items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => { setVaultSelectTarget('booking'); setShowVaultModal(true); }}
+                            style={{
+                              background: "#ecfdf5",
+                              border: "1px solid #86efac",
+                              color: "#166534",
+                              fontWeight: "800",
+                              fontSize: "11.5px",
+                              padding: "4px 10px",
+                              borderRadius: "8px",
+                              cursor: "pointer",
+                            }}
+                          >
+                            ⚡ Choose from Document Vault
+                          </button>
+                          <span style={{ fontSize: "11.5px", color: "#0A8E4B", fontWeight: "700" }}>
+                            Auto-extracts Income Sources
+                          </span>
+                        </div>
                       </div>
                       <input
                         type="file"
@@ -1864,6 +2011,47 @@ export default function HireAgent() {
                         onChange={(e) => setFiles(Array.from(e.target.files))}
                         style={{ width: "100%", padding: "10px", border: "1.5px dashed #cbd5e1", borderRadius: "8px", background: "#f8fafc" }}
                       />
+                      {selectedVaultDocs.length > 0 && (
+                        <div style={{ marginTop: "10px", background: "#f0fdf4", padding: "10px 12px", borderRadius: "8px", border: "1px solid #bbf7d0" }}>
+                          <div style={{ fontSize: "11.5px", fontWeight: "800", color: "#166534", marginBottom: "6px" }}>
+                            📁 Attached from your Document Vault ({selectedVaultDocs.length}):
+                          </div>
+                          <div className="d-flex flex-wrap gap-2">
+                            {selectedVaultDocs.map((vDoc) => (
+                              <div
+                                key={vDoc.id}
+                                style={{
+                                  background: "#ffffff",
+                                  border: "1px solid #86efac",
+                                  padding: "4px 10px",
+                                  borderRadius: "16px",
+                                  fontSize: "12px",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: "6px",
+                                  color: "#0f172a",
+                                }}
+                              >
+                                <span>📄 {vDoc.title || vDoc.file_name}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedVaultDocs((prev) => prev.filter((d) => d.id !== vDoc.id))}
+                                  style={{
+                                    background: "none",
+                                    border: "none",
+                                    color: "#dc2626",
+                                    fontWeight: "bold",
+                                    cursor: "pointer",
+                                    padding: "0 2px",
+                                  }}
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       <div style={{ fontSize: "11.5px", color: "#64748b", marginTop: "4px" }}>
                         Upload your Form 16, AIS, or capital gain summaries first so your CA can verify your income streams.
                       </div>
@@ -2370,6 +2558,26 @@ export default function HireAgent() {
           </div>
         </div>
       )}
+      {/* Past Filed Returns History Modal */}
+      <PastItrHistoryModal
+        visible={showHistoryModal}
+        onClose={() => setShowHistoryModal(false)}
+        customerName={storedPan || "Taxpayer"}
+        customerPan={storedPan}
+      />
+
+      {/* Permanent Document Vault Modal */}
+      <DocumentVaultModal
+        visible={showVaultModal}
+        onClose={() => setShowVaultModal(false)}
+        selectMode={vaultSelectTarget === 'booking'}
+        onSelectDocument={(doc) => {
+          if (vaultSelectTarget === 'booking') {
+            setSelectedVaultDocs((prev) => prev.some((d) => d.id === doc.id) ? prev : [...prev, doc]);
+            setShowVaultModal(false);
+          }
+        }}
+      />
     </div>
   );
 }

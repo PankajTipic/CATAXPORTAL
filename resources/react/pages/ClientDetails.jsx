@@ -36,6 +36,7 @@ import TaxComputationDossier from "../components/TaxComputationDossier";
 import NoticesSection from "../components/NoticesSection";
 import CAFilingWizard from "./CAFilingWizard";
 import SubmittedFilingDossier from "../components/SubmittedFilingDossier";
+import DocumentVaultModal from "../components/DocumentVaultModal";
 import logo from "../../../public/LOGO1.png";
 
 // Currency Formatter
@@ -102,7 +103,8 @@ export default function ClientDetails() {
   const [requestData, setRequestData] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
   const [employees, setEmployees] = useState([]);
-  const [activeTab, setActiveTab] = useState("wizard"); // 'wizard' | 'documents' | 'notices' | 'chat' | 'audit'
+  const [activeTab, setActiveTab] = useState("wizard");
+  const [showVaultModal, setShowVaultModal] = useState(false); // 'wizard' | 'documents' | 'notices' | 'chat' | 'audit'
 
   // Action alerts & submission state
   const [actionAlert, setActionAlert] = useState({ type: "", text: "" });
@@ -1083,9 +1085,20 @@ export default function ClientDetails() {
            ══════════════════════════════════════════════════════════════ */}
         {activeTab === "documents" && (
           <CCard className="border-0 shadow-sm rounded-4">
-            <CCardHeader className="bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <CCardHeader className="bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
               <h5 className="fw-bold mb-0 text-dark">📁 Client Uploaded Supporting Documents</h5>
-              <CBadge color="primary">{customerDocs.length} Files Attached</CBadge>
+              <div className="d-flex align-items-center gap-2">
+                <CButton
+                  color="success"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowVaultModal(true)}
+                  style={{ fontWeight: "700" }}
+                >
+                  🏛️ View Client's Permanent Vault
+                </CButton>
+                <CBadge color="primary">{customerDocs.length} Files Attached</CBadge>
+              </div>
             </CCardHeader>
             <CCardBody className="p-4">
               {customerDocs.length === 0 ? (

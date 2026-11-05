@@ -104,16 +104,16 @@ export default function Footer() {
                 <a href="#why-tiqtax" style={{ color: "#94A3B8", textDecoration: "none" }}>About TIQTAX</a>
               </li>
               <li>
-                <a href="#services" style={{ color: "#94A3B8", textDecoration: "none" }}>ITR Filing Services</a>
+                <Link to="/income-tax-return" style={{ color: "#94A3B8", textDecoration: "none" }}>Income Tax Return &amp; Benefits</Link>
               </li>
               <li>
-                <a href="#how-it-works" style={{ color: "#94A3B8", textDecoration: "none" }}>How It Works</a>
+                <Link to="/how-it-works" style={{ color: "#94A3B8", textDecoration: "none" }}>How It Works</Link>
               </li>
               <li>
                 <Link to="/agent/hire" style={{ color: "#94A3B8", textDecoration: "none" }}>Hire a Tax Expert</Link>
               </li>
               <li>
-                <a href="#faqs" style={{ color: "#94A3B8", textDecoration: "none" }}>FAQs</a>
+                <Link to="/contact" style={{ color: "#94A3B8", textDecoration: "none" }}>Contact &amp; Support</Link>
               </li>
               <li>
                 <Link to="/ca-login" style={{ color: "#A78BFA", fontWeight: "600", textDecoration: "none" }}>
@@ -142,7 +142,7 @@ export default function Footer() {
                 <a href="#security-and-privacy" style={{ color: "#94A3B8", textDecoration: "none" }}>Security &amp; Data Practices</a>
               </li>
               <li>
-                <a href="#contact-info" style={{ color: "#94A3B8", textDecoration: "none" }}>Grievance Contact</a>
+                <Link to="/contact" style={{ color: "#94A3B8", textDecoration: "none" }}>Grievance Contact Desk</Link>
               </li>
             </ul>
           </div>

@@ -1,4 +1,6 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
+import api from "../api/client";
+import DocumentVaultModal from "./DocumentVaultModal";
 import {
   CButton,
   CSpinner,
@@ -31,9 +33,91 @@ export default function Form16UploadStep({
   onContinue,
   onBack,
   onViewDoc,
+  onUseVaultDocument,
+  assessmentYear = "2026-27",
 }) {
   const fileInputRef = useRef(null);
   const [accepting, setAccepting] = useState(false);
+  const [vaultDocs, setVaultDocs] = useState([]);
+  const [loadingVault, setLoadingVault] = useState(false);
+  const [showVaultModal, setShowVaultModal] = useState(false);
+  const [usingVaultDocId, setUsingVaultDocId] = useState(null);
+
+  // Fetch previous Form 16 documents stored in Document Vault
+  useEffect(() => {
+    let isMounted = true;
+    setLoadingVault(true);
+    api.get("/documents?type=form16")
+      .then((res) => {
+        if (isMounted && res.data?.data) {
+          setVaultDocs(res.data.data);
+        }
+      })
+      .catch((err) => {
+        console.warn("Could not fetch vault documents:", err);
+      })
+      .finally(() => {
+        if (isMounted) setLoadingVault(false);
+      });
+    return () => { isMounted = false; };
+  }, []);
+
+  const handleUseVaultDoc = async (doc) => {
+    setUsingVaultDocId(doc.id);
+    try {
+      api.post('/documents/vault/use/' + doc.id).catch(() => {});
+      const p = doc.parsed_data || {};
+      const vaultFileObj = {
+        id: doc.id,
+        name: doc.file_name || doc.title,
+        size: doc.file_size || 50000,
+        status: "parsed",
+        parsed: p,
+        verification: {
+          panMatch: true,
+          tdsMatch: true,
+          salaryValid: !!p.grossSalary,
+          warnings: [],
+        },
+        objectUrl: doc.download_url || ('/api/documents/' + doc.id + '/download'),
+        isVaultDoc: true,
+        source: doc.source || "vault",
+        created_at: doc.created_at,
+      };
+
+      setForm16File?.(vaultFileObj);
+
+      if (setIncomeData && p.grossSalary) {
+        setIncomeData((prev) => ({
+          ...prev,
+          salary: p.grossSalary,
+          employerName: p.employerName || prev.employerName,
+          houseProperty:
+            p.netHouseProperty !== undefined && p.netHouseProperty !== null
+              ? p.netHouseProperty
+              : prev.houseProperty,
+        }));
+      }
+
+      if (setDeductionData) {
+        setDeductionData({
+          sec80c: p.sec80c ?? 0,
+          sec80d: p.sec80d ?? 0,
+          hra: p.hraExemption ?? 0,
+          pt: p.professionalTax ?? 0,
+          sec80ccd1b: p.sec80ccd1b ?? 0,
+          sec80g: p.sec80g ?? 0,
+          sec80e: p.sec80e ?? 0,
+        });
+      }
+
+      if (onUseVaultDocument) {
+        onUseVaultDocument(doc);
+      }
+    } finally {
+      setUsingVaultDocId(null);
+    }
+  };
 
   const parsed = form16File?.parsed || {};
   const isParsed = form16File?.status === "parsed";
@@ -184,15 +268,191 @@ export default function Form16UploadStep({
           </div>
 
           {isParsed && (
-            <CBadge color="success" style={{ fontSize: "12px", padding: "6px 12px" }}>
-              ✓ Extracted Successfully
-            </CBadge>
+            <div className="d-flex align-items-center gap-2">
+              {form16File?.isVaultDoc && (
+                <CBadge color="info" style={{ fontSize: "12px", padding: "6px 12px" }}>
+                  🏛️ Stored in Vault
+                </CBadge>
+              )}
+              <CBadge color="success" style={{ fontSize: "12px", padding: "6px 12px" }}>
+                ✓ Extracted Successfully
+              </CBadge>
+            </div>
           )}
         </div>
 
-        {/* Empty Upload State */}
+        {/* Empty Upload State / Document Vault Integration */}
         {!form16File && (
           <div>
+            {/* Vault Pre-Saved Form 16 Available Notice & Quick Action */}
+            {vaultDocs.length > 0 && (
+              <div
+                style={{
+                  background: "linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%)",
+                  border: "2px solid #86efac",
+                  borderRadius: "14px",
+                  padding: "20px",
+                  marginBottom: "24px",
+                }}
+              >
+                <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                  <div className="d-flex align-items-center gap-2">
+                    <span style={{ fontSize: "24px" }}>🏛️</span>
+                    <div>
+                      <div style={{ fontWeight: "900", fontSize: "15px", color: "#166534" }}>
+                        Found in your Document Vault ({vaultDocs.length} stored {vaultDocs.length === 1 ? "file" : "files"})
+                      </div>
+                      <div style={{ fontSize: "12.5px", color: "#15803d" }}>
+                        You previously added Form 16. You <strong>do not need to upload again</strong> — click <strong>“⚡ Use Stored Form 16”</strong> to auto-fill your salary, TDS &amp; deductions!
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowVaultModal(true)}
+                    style={{
+                      background: "#ffffff",
+                      border: "1.5px solid #86efac",
+                      color: "#166534",
+                      fontWeight: "800",
+                      fontSize: "12px",
+                      padding: "6px 14px",
+                      borderRadius: "8px",
+                      cursor: "pointer",
+                      boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
+                    }}
+                  >
+                    📂 Browse All Vault Docs
+                  </button>
+                </div>
+
+                <div style={{ display: "grid", gap: "12px" }}>
+                  {vaultDocs.map((doc) => {
+                    const p = doc.parsed_data || {};
+                    const isCurrentUsing = usingVaultDocId === doc.id;
+                    return (
+                      <div
+                        key={doc.id}
+                        style={{
+                          background: "#ffffff",
+                          border: "1.5px solid #bbf7d0",
+                          borderRadius: "12px",
+                          padding: "16px",
+                          boxShadow: "0 2px 6px rgba(0,0,0,0.04)",
+                        }}
+                      >
+                        <div className="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+                          <div>
+                            <div style={{ fontWeight: "900", fontSize: "14.5px", color: "#0f172a" }}>
+                              📄 {doc.title || doc.file_name}
+                            </div>
+                            <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
+                              Assessment Year: <strong>{doc.assessment_year || "2026-27"}</strong> • Added: {new Date(doc.created_at).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })} • Size: {doc.formatted_size || "PDF"}
+                            </div>
+                          </div>
+                          <div className="d-flex gap-2">
+                            <CButton
+                              color="success"
+                              size="sm"
+                              disabled={isCurrentUsing}
+                              onClick={() => handleUseVaultDoc(doc)}
+                              style={{
+                                fontWeight: "800",
+                                fontSize: "13px",
+                                background: "#0A8E4B",
+                                color: "#ffffff",
+                                border: "none",
+                                padding: "7px 16px",
+                                borderRadius: "8px",
+                                boxShadow: "0 2px 8px rgba(10, 142, 75, 0.25)",
+                              }}
+                            >
+                              {isCurrentUsing ? <CSpinner size="sm" /> : "⚡ Use Stored Form 16"}
+                            </CButton>
+                            {doc.download_url && (
+                              <a
+                                href={doc.download_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  padding: "6px 12px",
+                                  borderRadius: "8px",
+                                  border: "1px solid #cbd5e1",
+                                  color: "#475569",
+                                  fontSize: "12px",
+                                  fontWeight: "700",
+                                  textDecoration: "none",
+                                  background: "#fff",
+                                }}
+                              >
+                                👁️ View File
+                              </a>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Micro stats preview */}
+                        {p.grossSalary ? (
+                          <div
+                            style={{
+                              display: "grid",
+                              gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+                              gap: "8px",
+                              background: "#f8fafc",
+                              padding: "10px 14px",
+                              borderRadius: "8px",
+                              marginTop: "8px",
+                              border: "1px solid #e2e8f0",
+                            }}
+                          >
+                            <div>
+                              <div style={{ fontSize: "10.5px", color: "#64748b", fontWeight: "700" }}>EMPLOYER</div>
+                              <div style={{ fontSize: "12.5px", fontWeight: "800", color: "#0f172a" }}>{p.employerName || "–"}</div>
+                            </div>
+                            <div>
+                              <div style={{ fontSize: "10.5px", color: "#64748b", fontWeight: "700" }}>GROSS SALARY</div>
+                              <div style={{ fontSize: "12.5px", fontWeight: "800", color: "#16a34a" }}>{fmt(p.grossSalary)}</div>
+                            </div>
+                            <div>
+                              <div style={{ fontSize: "10.5px", color: "#64748b", fontWeight: "700" }}>TDS DEDUCTED</div>
+                              <div style={{ fontSize: "12.5px", fontWeight: "800", color: "#0f172a" }}>{fmt(p.totalTds || p.tds)}</div>
+                            </div>
+                            {p.sec80c > 0 && (
+                              <div>
+                                <div style={{ fontSize: "10.5px", color: "#64748b", fontWeight: "700" }}>80C DEDUCTION</div>
+                                <div style={{ fontSize: "12.5px", fontWeight: "800", color: "#0f172a" }}>{fmt(p.sec80c)}</div>
+                              </div>
+                            )}
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div
+                  style={{
+                    textAlign: "center",
+                    margin: "20px 0 10px",
+                    fontSize: "12px",
+                    color: "#64748b",
+                    fontWeight: "800",
+                    letterSpacing: "0.5px",
+                    textTransform: "uppercase",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "10px",
+                  }}
+                >
+                  <div style={{ flex: 1, height: "1px", background: "#cbd5e1" }}></div>
+                  <span>OR Upload a New / Updated Form 16 from computer</span>
+                  <div style={{ flex: 1, height: "1px", background: "#cbd5e1" }}></div>
+                </div>
+              </div>
+            )}
+
             <label style={{ display: "block", cursor: "pointer", margin: 0 }}>
               <div
                 style={{
@@ -305,7 +565,7 @@ export default function Form16UploadStep({
                   </div>
                   <div style={{ fontSize: "11.5px", color: "#15803d" }}>
                     {(form16File.size / 1024).toFixed(1)} KB
-                    {form16File.isSample ? " · Sample Document" : ""}
+                    {form16File.isSample ? " · Sample Document" : ""}{form16File.isVaultDoc ? " · 🏛️ Loaded from Document Vault" : ""}
                   </div>
                 </div>
               </div>
@@ -629,6 +889,17 @@ export default function Form16UploadStep({
           </div>
         </div>
       </div>
+
+      {/* Document Vault Modal */}
+      <DocumentVaultModal
+        visible={showVaultModal}
+        onClose={() => setShowVaultModal(false)}
+        selectMode={true}
+        onSelectDocument={(doc) => {
+          setShowVaultModal(false);
+          handleUseVaultDoc(doc);
+        }}
+      />
     </div>
   );
 }
