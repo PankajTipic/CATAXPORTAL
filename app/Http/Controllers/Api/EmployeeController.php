@@ -46,7 +46,7 @@ class EmployeeController extends Controller
     {
         $currentUser = $request->user();
         if ($currentUser->role !== 'admin') {
-            return response()->json(['status' => 'error', 'message' => 'Only CA Admin can create new staff.'], 403);
+            return response()->json(['status' => 'error', 'message' => 'Only Tax Agent Admin can create new staff.'], 403);
         }
 
         $validator = Validator::make($request->all(), [
@@ -97,7 +97,7 @@ class EmployeeController extends Controller
     {
         $currentUser = $request->user();
         if ($currentUser->role !== 'admin') {
-            return response()->json(['status' => 'error', 'message' => 'Only CA Admin can edit staff details.'], 403);
+            return response()->json(['status' => 'error', 'message' => 'Only Tax Agent Admin can edit staff details.'], 403);
         }
 
         $user = User::findOrFail($id);
@@ -160,7 +160,7 @@ class EmployeeController extends Controller
     {
         $currentUser = $request->user();
         if ($currentUser->role !== 'admin') {
-            return response()->json(['status' => 'error', 'message' => 'Only CA Admin can remove staff members.'], 403);
+            return response()->json(['status' => 'error', 'message' => 'Only Tax Agent Admin can remove staff members.'], 403);
         }
 
         if ((int) $id === (int) $currentUser->id) {

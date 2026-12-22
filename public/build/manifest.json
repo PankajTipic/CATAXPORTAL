@@ -1,6 +1,6 @@
 {
   "node_modules/pdfjs-dist/build/pdf.mjs": {
-    "file": "assets/pdf-DDKCToMo.js",
+    "file": "assets/pdf-Du3nDjef.js",
     "name": "pdf",
     "src": "node_modules/pdfjs-dist/build/pdf.mjs",
     "isDynamicEntry": true,
@@ -17,7 +17,7 @@
     "src": "public/LOGO1.png"
   },
   "resources/react/main.tsx": {
-    "file": "assets/main-Yrq6askX.js",
+    "file": "assets/main-C058oE6V.js",
     "name": "main",
     "src": "resources/react/main.tsx",
     "isEntry": true,

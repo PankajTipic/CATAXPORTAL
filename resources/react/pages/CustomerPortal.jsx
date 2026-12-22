@@ -64,9 +64,9 @@ export default function CustomerPortal() {
   ];
 
   const agentFeatures = [
-    "Dedicated CA specialist assigned to you",
-    "Upload docs and let the CA handle the rest",
-    "Live chat with your assigned CA anytime",
+    "Dedicated Tax Agent assigned to you",
+    "Upload docs and let the Tax Agent handle the rest",
+    "Live chat with your assigned Tax Agent anytime",
     "Track status: Pending \u2192 Assigned \u2192 Prepared",
     "Download your finalized ITR from portal",
   ];
@@ -395,9 +395,9 @@ export default function CustomerPortal() {
                 </div>
               </div>
 
-              <h2 style={{ fontSize: "17.5px", fontWeight: "800", color: "#1E293B", margin: "0 0 5px" }}>Hire a CA Agent</h2>
+              <h2 style={{ fontSize: "17.5px", fontWeight: "800", color: "#1E293B", margin: "0 0 5px" }}>Hire a Tax Agent</h2>
               <p style={{ color: "#64748B", fontSize: "12px", lineHeight: "1.45", margin: "0 0 12px" }}>
-                Let a qualified Chartered Accountant handle everything — review documents, calculate maximum refunds, and file for you with real-time tracking.
+                Let a qualified Tax Agent handle everything — review documents, calculate maximum refunds, and file for you with real-time tracking.
               </p>
 
               <ul style={{ padding: 0, margin: "0 0 14px", listStyle: "none", display: "flex", flexDirection: "column", gap: "4px" }}>

@@ -46,7 +46,7 @@ export default function CaLogin() {
     setError("");
 
     if (!form.email || !form.password) {
-      setError("Please provide both CA firm email and password.");
+      setError("Please provide both Tax Agent firm email and password.");
       return;
     }
 
@@ -211,7 +211,7 @@ export default function CaLogin() {
             }}
           >
             <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "linear-gradient(135deg, #FF7A00, #FF1493)", display: "inline-block" }}></span>
-            CA Firm Console &amp; Audit Desk
+            Tax Agent Console &amp; Audit Desk
           </div>
         </div>
 
@@ -275,10 +275,10 @@ export default function CaLogin() {
                 🏛️
               </div>
               <h1 style={{ fontWeight: "900", fontSize: "22px", color: "#0E1B2E", margin: "0 0 6px", letterSpacing: "-0.3px" }}>
-                CA Firm Staff Console
+                Tax Agent Staff Console
               </h1>
               <p style={{ color: "#64748b", fontSize: "13px", margin: 0 }}>
-                Authorized sign-in for Chartered Accountants, Partners &amp; Audit Associates
+                Authorized sign-in for Tax Agents, Partners &amp; Audit Associates
               </p>
             </div>
 
@@ -307,7 +307,7 @@ export default function CaLogin() {
             <CForm onSubmit={handleLogin}>
               <div style={{ marginBottom: "16px" }}>
                 <label style={{ fontWeight: "700", fontSize: "13px", color: "#0f172a", marginBottom: "6px", display: "block" }}>
-                  Official CA Firm Email
+                  Official Tax Agent Email
                 </label>
                 <CInputGroup>
                   <CInputGroupText style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRight: "none" }}>
@@ -401,7 +401,7 @@ export default function CaLogin() {
                     <span>Authenticating Console...</span>
                   </>
                 ) : (
-                  <span>Sign In to CA Firm Console →</span>
+                  <span>Sign In to Tax Agent Console →</span>
                 )}
               </button>
             </CForm>
@@ -438,7 +438,7 @@ export default function CaLogin() {
                     boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
                   }}
                 >
-                  👨‍💼 CA Partner (Admin)
+                  👨‍💼 Tax Agent Partner (Admin)
                 </button>
                 <button
                   type="button"
@@ -457,7 +457,7 @@ export default function CaLogin() {
                     boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
                   }}
                 >
-                  🧑‍💼 CA Staff (Associate)
+                  🧑‍💼 Tax Agent Staff (Associate)
                 </button>
               </div>
             </div>
@@ -485,7 +485,7 @@ export default function CaLogin() {
           borderTop: "1px solid rgba(226, 232, 240, 0.6)",
         }}
       >
-        <span>© 2026 TiQTAX · Chartered Accountant Firm Security &amp; Compliance Portal</span>
+        <span>© 2026 TiQTAX · Tax Agent Firm Security &amp; Compliance Portal</span>
       </footer>
     </div>
   );

@@ -81,7 +81,7 @@ const SourceTag = ({ source }) => {
 
 export const PIPELINE_STATUS_MAP = {
   request_received: { label: "Request Received", bg: "#f1f5f9", color: "#475569" },
-  under_review: { label: "Under CA Review", bg: "#dbeafe", color: "#1d4ed8" },
+  under_review: { label: "Under Agent Review", bg: "#dbeafe", color: "#1d4ed8" },
   documents_pending: { label: "Documents Pending", bg: "#fef3c7", color: "#b45309" },
   govt_portal_check: { label: "Govt Portal Check", bg: "#ede9fe", color: "#6d28d9" },
   data_fetching: { label: "Data Fetching (AIS)", bg: "#e0f2fe", color: "#0369a1" },
@@ -225,7 +225,7 @@ export default function ClientDetails() {
           id: 1,
           action: "CASE_CREATED",
           actor: caseItem.user?.name || "Taxpayer",
-          details: `Service: ${caseItem.service_type || "Full CA Assisted Filing"} (AY ${caseItem.assessment_year || "2026-27"})`,
+          details: `Service: ${caseItem.service_type || "Full Agent Assisted Filing"} (AY ${caseItem.assessment_year || "2026-27"})`,
           timestamp: caseItem.created_at || "12 Sep 2026, 10:15 AM",
         },
         {
@@ -238,7 +238,7 @@ export default function ClientDetails() {
         {
           id: 3,
           action: "AIS_26AS_MATCHED",
-          actor: "CA System Engine",
+          actor: "Tax Agent System Engine",
           details: "Automated TDS credit matching: ₹1,20,110 matched against Form 26AS OLTAS records.",
           timestamp: "13 Sep 2026, 09:45 AM",
         },
@@ -248,7 +248,7 @@ export default function ClientDetails() {
         initialLogs.push({
           id: 4,
           action: "COMPUTATION_PREPARED",
-          actor: caseItem.assigned_employee?.name || "Rahul Sharma (CA Associate)",
+          actor: caseItem.assigned_employee?.name || "Rahul Sharma (Tax Associate)",
           details: "Computation finalized. New Regime recommended with ₹16,640 net tax savings.",
           timestamp: "22 Sep 2026, 03:20 PM",
         });
@@ -511,7 +511,7 @@ export default function ClientDetails() {
         {
           id: Date.now(),
           action: "COMPUTATION_PREPARED",
-          actor: currentUser?.name || "CA Specialist",
+          actor: currentUser?.name || "Tax Agent Specialist",
           details: `Return prepared (${calcState.selectedRegime.toUpperCase()} Regime, ${calcState.itrFormType}). Released for client approval.`,
           timestamp: new Date().toLocaleString(),
         },
@@ -564,7 +564,7 @@ export default function ClientDetails() {
 
   const handleQualityGateSignOff = async () => {
     if (!isComputationPrepared) {
-      alert("Please finalize the tax computation in the CA Tax Studio tab before signing off the Quality Gate.");
+      alert("Please finalize the tax computation in the Tax Studio tab before signing off the Quality Gate.");
       return;
     }
 
@@ -572,10 +572,10 @@ export default function ClientDetails() {
     setSubmitting(true);
     try {
       const { data } = await api.post(`/agent-requests/${id}/sign-off-quality-gate`, {
-        notes: "Verified by Senior CA Partner. All income, deductions, and AIS credits confirmed.",
+        notes: "Verified by Senior Tax Agent. All income, deductions, and AIS credits confirmed.",
       });
       setRequestData(data.data);
-      setActionAlert({ type: "success", text: "✅ 4-Eye Quality Gate Signed Off by Senior CA Partner!" });
+      setActionAlert({ type: "success", text: "✅ 4-Eye Quality Gate Signed Off by Senior Tax Agent!" });
 
       setAuditLogs((prev) => [
         ...prev,
@@ -593,7 +593,7 @@ export default function ClientDetails() {
         ...prev,
         details: { ...(prev?.details || {}), quality_gate_passed: true },
       }));
-      setActionAlert({ type: "success", text: "✅ 4-Eye Quality Gate Signed Off by Senior CA Partner!" });
+      setActionAlert({ type: "success", text: "✅ 4-Eye Quality Gate Signed Off by Senior Tax Agent!" });
     } finally {
       setSubmitting(false);
     }
@@ -642,7 +642,7 @@ export default function ClientDetails() {
         {
           id: Date.now(),
           action: "ERI_SUBMITTED_TO_PORTAL",
-          actor: currentUser?.name || "CA E-Filing Specialist",
+          actor: currentUser?.name || "Tax E-Filing Specialist",
           details: `Return submitted via ERI gateway. Acknowledgement #${ack} generated.`,
           timestamp: new Date().toLocaleString(),
         },
@@ -704,7 +704,7 @@ export default function ClientDetails() {
       setActionAlert({
         type: "success",
         text: `✅ Return successfully E-Verified via ${
-          verificationMethod === "aadhaar_otp" ? "Client Aadhaar OTP" : "CA Digital Signature Certificate (DSC)"
+          verificationMethod === "aadhaar_otp" ? "Client Aadhaar OTP" : "Agent Digital Signature Certificate (DSC)"
         } and officially marked as FILED!`,
       });
 
@@ -713,8 +713,8 @@ export default function ClientDetails() {
         {
           id: Date.now(),
           action: "RETURN_E_VERIFIED_AND_FILED",
-          actor: currentUser?.name || "CA Practitioner",
-          details: `E-verified using ${verificationMethod === "aadhaar_otp" ? "Aadhaar OTP" : "CA DSC"}. Case marked Completed.`,
+          actor: currentUser?.name || "Tax Agent Practitioner",
+          details: `E-verified using ${verificationMethod === "aadhaar_otp" ? "Aadhaar OTP" : "Agent DSC"}. Case marked Completed.`,
           timestamp: new Date().toLocaleString(),
         },
       ]);
@@ -777,7 +777,7 @@ export default function ClientDetails() {
       {
         id: Date.now(),
         action: "AIS_26AS_MATCHED",
-        actor: currentUser?.name || "CA Staff",
+        actor: currentUser?.name || "Tax Agent Staff",
         details: "Manual review of AIS/26AS tax credits confirmed.",
         timestamp: new Date().toLocaleString(),
       },
@@ -909,11 +909,11 @@ export default function ClientDetails() {
                   boxShadow: "0 2px 5px rgba(0,0,0,0.12)",
                 }}
               >
-                {(requestData?.assigned_employee?.name || currentUser?.name || "CA").slice(0, 2).toUpperCase()}
+                {(requestData?.assigned_employee?.name || currentUser?.name || "TA").slice(0, 2).toUpperCase()}
               </div>
               <div className="d-none d-lg-block text-start">
                 <div style={{ fontSize: "12px", fontWeight: 700, color: "#1e293b", lineHeight: 1.2 }}>
-                  {requestData?.assigned_employee?.name || currentUser?.name || "CA Partner"}
+                  {requestData?.assigned_employee?.name || currentUser?.name || "Tax Agent Partner"}
                 </div>
                 <div style={{ fontSize: "10.5px", color: "#64748b", fontWeight: 500 }}>
                   Assigned Specialist
@@ -1113,7 +1113,7 @@ export default function ClientDetails() {
                         <CTableHeaderCell>DOCUMENT NAME</CTableHeaderCell>
                         <CTableHeaderCell>CATEGORY</CTableHeaderCell>
                         <CTableHeaderCell>UPLOADED AT</CTableHeaderCell>
-                        <CTableHeaderCell>CA VERIFICATION</CTableHeaderCell>
+                        <CTableHeaderCell>AGENT VERIFICATION</CTableHeaderCell>
                         <CTableHeaderCell className="text-end">ACTIONS</CTableHeaderCell>
                       </CTableRow>
                     </CTableHead>
@@ -1133,7 +1133,7 @@ export default function ClientDetails() {
                             {doc.verified ? (
                               <CBadge color="success">Verified ✓</CBadge>
                             ) : (
-                              <CBadge color="warning" className="text-dark">Pending CA Review</CBadge>
+                              <CBadge color="warning" className="text-dark">Pending Agent Review</CBadge>
                             )}
                           </CTableDataCell>
                           <CTableDataCell className="text-end">
@@ -1348,7 +1348,7 @@ export default function ClientDetails() {
               onChange={(e) => setVerificationMethod(e.target.value)}
             >
               <option value="aadhaar_otp">Client Aadhaar OTP (Self-attestation by client)</option>
-              <option value="ca_dsc">CA Digital Signature Certificate (DSC) / Token</option>
+              <option value="ca_dsc">Agent Digital Signature Certificate (DSC) / Token</option>
               <option value="evc">Electronic Verification Code (EVC via Bank / Demat)</option>
             </CFormSelect>
           </div>
@@ -1401,7 +1401,7 @@ export default function ClientDetails() {
           <CModalTitle className="fw-bold">👨‍💼 Assign Case to Staff Associate</CModalTitle>
         </CModalHeader>
         <CModalBody>
-          <label className="form-label fw-semibold">Select CA Staff Member:</label>
+          <label className="form-label fw-semibold">Select Tax Agent Staff Member:</label>
           <CFormSelect
             value={selectedStaffId}
             onChange={(e) => setSelectedStaffId(e.target.value)}

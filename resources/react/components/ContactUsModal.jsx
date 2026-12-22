@@ -44,7 +44,7 @@ export default function ContactUsModal({ visible, onClose, defaultSubject = "" }
       await api.post("/contact", formData);
       setStatusMessage({
         type: "success",
-        text: "Thank you! Your inquiry has been submitted. A CA Support Specialist will contact you shortly.",
+        text: "Thank you! Your inquiry has been submitted. A Tax Agent Support Specialist will contact you shortly.",
       });
       setTimeout(() => {
         setStatusMessage({ type: "", text: "" });
@@ -71,7 +71,7 @@ export default function ContactUsModal({ visible, onClose, defaultSubject = "" }
       <CForm onSubmit={handleSubmit}>
         <CModalBody style={{ padding: "24px" }}>
           <p style={{ fontSize: "13px", color: "#64748b", marginBottom: "18px" }}>
-            Have a question regarding your tax filing, Form 16, AIS data discrepancies, or CA agent service? Send us a message and our team of Chartered Accountants will assist you.
+            Have a question regarding your tax filing, Form 16, AIS data discrepancies, or Tax Agent service? Send us a message and our team of Tax Agents will assist you.
           </p>
 
           {statusMessage.text && (

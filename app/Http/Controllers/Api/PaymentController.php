@@ -223,10 +223,42 @@ class PaymentController extends Controller
             }
         }
 
+        // Build official GST tax invoice data
+        $invoiceData = $this->buildInvoiceData($payment, $request->user());
+
+        // Auto-archive invoice to customer permanent Document Vault
+        try {
+            $user = $request->user();
+            if ($user) {
+                \App\Models\Document::firstOrCreate(
+                    [
+                        'user_id' => $user->id,
+                        'title' => 'Tax Invoice - ' . $invoiceData['invoice_number'],
+                    ],
+                    [
+                        'assessment_year' => $payment->assessment_year ?? '2026-27',
+                        'type' => 'invoice',
+                        'original_filename' => 'Invoice_' . str_replace('/', '_', $invoiceData['invoice_number']) . '.pdf',
+                        'stored_path' => 'invoices/' . $user->id . '/' . str_replace('/', '_', $invoiceData['invoice_number']) . '.pdf',
+                        'mime_type' => 'application/pdf',
+                        'size_bytes' => 12400,
+                        'checksum_sha256' => hash('sha256', $invoiceData['invoice_number']),
+                        'source' => $agentRequestId ? 'hire_ca' : 'self_filing',
+                        'status' => 'parsed',
+                        'parsed_data' => $invoiceData,
+                        'tags' => ['Tax Invoice', 'Payment Receipt', 'Razorpay', $payment->razorpay_payment_id],
+                    ]
+                );
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Auto vault invoice creation skipped: ' . $e->getMessage());
+        }
+
         return response()->json([
             'status' => 'success',
             'message' => 'Payment verified successfully! Filing unlocked.',
             'payment' => $payment,
+            'invoice' => $invoiceData,
         ]);
     }
 
@@ -527,7 +559,7 @@ class PaymentController extends Controller
         if ($service && !in_array($matched['applies_to'] ?? 'all', ['all', $service])) {
             $applicableLabel = match($matched['applies_to']) {
                 'self_filing' => 'DIY Self ITR Filing only',
-                'ca_assisted' => 'CA Assisted Filing only',
+                'ca_assisted' => 'Agent Assisted Filing only',
                 'notice_defense' => 'Notice Defense only',
                 default => 'All Services',
             };
@@ -677,8 +709,8 @@ class PaymentController extends Controller
     private function getServiceLabel($filingType, $details)
     {
         if ($filingType === 'ca_assisted') {
-            $plan = $details['plan_title'] ?? 'Chartered Accountant Assisted';
-            return "CA Assisted &bull; {$plan}";
+            $plan = $details['plan_title'] ?? 'Tax Agent Assisted';
+            return "Agent Assisted &bull; {$plan}";
         } elseif ($filingType === 'notice_defense') {
             return 'Govt ITD Notice Defense &bull; Sec 143(1)';
         }
@@ -712,7 +744,7 @@ class PaymentController extends Controller
                 'used_count' => 64,
                 'total_savings_given' => 12800,
                 'expiry_date' => '2026-12-31',
-                'description' => '20% off on all ITR filing & CA assisted plans',
+                'description' => '20% off on all ITR filing & Tax Agent assisted plans',
                 'is_active' => true,
             ],
             'cpn_earlybird' => [
@@ -740,7 +772,7 @@ class PaymentController extends Controller
                 'used_count' => 29,
                 'total_savings_given' => 14500,
                 'expiry_date' => '2026-12-31',
-                'description' => 'Flat ₹500 off for Senior CA Consultation & Filing',
+                'description' => 'Flat ₹500 off for Senior Tax Agent Consultation & Filing',
                 'is_active' => true,
             ],
             'cpn_noticefree' => [
@@ -917,7 +949,7 @@ class PaymentController extends Controller
                     'amount' => $s['amount'],
                     'reason' => 'Duplicate payment deducted on slow gateway connection; client requested refund.',
                     'processed_at' => now()->subHours(18)->toIso8601String(),
-                    'processed_by' => 'Senior CA Admin',
+                    'processed_by' => 'Senior Tax Agent Admin',
                     'gateway_status' => 'processed',
                 ];
             }
@@ -937,6 +969,305 @@ class PaymentController extends Controller
                 'updated_at' => $createdTime,
             ]);
         }
+    }
+
+    /**
+     * Get official GST Tax Invoice data for a payment
+     */
+    public function getInvoice(Request $request, $id = null)
+    {
+        $user = $request->user();
+        $query = Payment::where('status', 'paid');
+
+        if ($id) {
+            $payment = $query->where('id', $id)
+                ->orWhere('razorpay_payment_id', $id)
+                ->orWhere('razorpay_order_id', $id)
+                ->first();
+        } else {
+            $ay = $request->query('assessment_year');
+            $agentRequestId = $request->query('agent_request_id');
+            $filingType = $request->query('filing_type');
+            $paymentId = $request->query('payment_id');
+
+            if ($paymentId) {
+                $payment = Payment::where('razorpay_payment_id', $paymentId)
+                    ->orWhere('id', $paymentId)
+                    ->first();
+            } else {
+                if ($user) {
+                    $query->where(function ($q) use ($user) {
+                        $q->where('user_id', $user->id);
+                        if ($user->pan) {
+                            $q->orWhere('pan', $user->pan);
+                        }
+                    });
+                }
+                if ($ay) {
+                    $query->where('assessment_year', $ay);
+                }
+                if ($filingType) {
+                    $query->where('filing_type', $filingType);
+                }
+                if ($agentRequestId) {
+                    $query->where(function ($q) use ($agentRequestId) {
+                        $q->whereJsonContains('payment_details->agent_request_id', (int)$agentRequestId)
+                          ->orWhereJsonContains('payment_details->agent_request_id', (string)$agentRequestId);
+                    });
+                }
+                $payment = $query->latest('paid_at')->first();
+            }
+        }
+
+        if (!$payment && $user) {
+            // Check if user has an AgentRequest that is marked paid
+            $ar = \App\Models\AgentRequest::where('user_id', $user->id)
+                ->where('payment_status', 'paid')
+                ->latest()
+                ->first();
+            if ($ar && $ar->payment_id) {
+                $payment = Payment::where('razorpay_payment_id', $ar->payment_id)->first();
+            }
+        }
+
+        if (!$payment) {
+            // Fallback for demo: if user has any paid payment
+            if ($user) {
+                $payment = Payment::where('user_id', $user->id)->where('status', 'paid')->latest()->first();
+            }
+        }
+
+        if (!$payment) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'No paid invoice found for this filing.',
+            ], 404);
+        }
+
+        $invoiceData = $this->buildInvoiceData($payment, $user);
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $invoiceData,
+        ]);
+    }
+
+    /**
+     * Save generated invoice to customer's permanent Document Vault
+     */
+    public function saveInvoiceToVault(Request $request)
+    {
+        $user = $request->user();
+        $paymentId = $request->input('payment_id');
+        $ay = $request->input('assessment_year', '2026-27');
+
+        $payment = null;
+        if ($paymentId) {
+            $payment = Payment::where('razorpay_payment_id', $paymentId)
+                ->orWhere('id', $paymentId)
+                ->first();
+        }
+        if (!$payment && $user) {
+            $payment = Payment::where('user_id', $user->id)
+                ->where('status', 'paid')
+                ->latest('paid_at')
+                ->first();
+        }
+
+        if (!$payment) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Payment record not found.',
+            ], 404);
+        }
+
+        $invoiceData = $this->buildInvoiceData($payment, $user);
+        $invoiceNumber = $invoiceData['invoice_number'];
+
+        // Check if invoice already saved in vault
+        $existing = \App\Models\Document::where('user_id', $user ? $user->id : $payment->user_id)
+            ->where('title', 'Tax Invoice - ' . $invoiceNumber)
+            ->first();
+
+        if ($existing) {
+            return response()->json([
+                'status' => 'exists',
+                'message' => 'Invoice already exists in your Document Vault.',
+                'data' => $existing,
+            ]);
+        }
+
+        $source = $payment->filing_type === 'ca_assisted' ? 'hire_ca' : 'self_filing';
+
+        $doc = \App\Models\Document::create([
+            'user_id' => $user ? $user->id : $payment->user_id,
+            'assessment_year' => $payment->assessment_year ?? $ay,
+            'type' => 'invoice',
+            'title' => 'Tax Invoice - ' . $invoiceNumber,
+            'original_filename' => 'Invoice_' . str_replace('/', '_', $invoiceNumber) . '.pdf',
+            'stored_path' => 'invoices/' . ($payment->user_id ?? 0) . '/' . str_replace('/', '_', $invoiceNumber) . '.pdf',
+            'mime_type' => 'application/pdf',
+            'size_bytes' => 12400,
+            'checksum_sha256' => hash('sha256', $invoiceNumber),
+            'source' => $source,
+            'status' => 'parsed',
+            'parsed_data' => $invoiceData,
+            'tags' => ['Tax Invoice', 'Payment Receipt', 'Razorpay', $payment->razorpay_payment_id],
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Tax Invoice successfully archived in your permanent Document Vault!',
+            'data' => $doc,
+        ]);
+    }
+
+    /**
+     * Build standard GST tax invoice data array
+     */
+    private function buildInvoiceData($payment, $user = null)
+    {
+        $ay = $payment->assessment_year ?: '2026-27';
+        $parts = explode('-', $ay);
+        $startAyYear = (int)$parts[0];
+        $fy = ($startAyYear - 1) . '-' . substr($startAyYear, 2);
+
+        $seq = str_pad($payment->id, 5, '0', STR_PAD_LEFT);
+        $ayShort = substr($parts[0], 2) . '-' . ($parts[1] ?? (substr($parts[0], 2) + 1));
+        $invoiceNumber = 'TIQ/' . $ayShort . '/INV-' . $seq;
+
+        $amount = (float)$payment->amount;
+        $taxable = round($amount / 1.18, 2);
+        $gstTotal = round($amount - $taxable, 2);
+        $cgst = round($gstTotal / 2, 2);
+        $sgst = round($gstTotal - $cgst, 2);
+
+        $clientName = $user ? $user->name : ($payment->payment_details['client_name'] ?? $payment->payment_details['customer_name'] ?? 'Taxpayer');
+        $clientEmail = $user ? $user->email : ($payment->payment_details['client_email'] ?? $payment->payment_details['customer_email'] ?? 'taxpayer@example.com');
+        $clientPhone = $user ? ($user->phone ?? 'N/A') : ($payment->payment_details['client_phone'] ?? $payment->payment_details['customer_phone'] ?? 'N/A');
+        $clientPan = $payment->pan ?: ($user ? $user->pan : 'ABCDE1234F');
+
+        $isCa = ($payment->filing_type === 'ca_assisted') || !empty($payment->payment_details['agent_request_id']);
+
+        $serviceTitle = $isCa
+            ? 'Tax Agent Assisted Tax Filing & Advisory'
+            : 'Income Tax Return Self-Filing Platform Fee';
+
+        $serviceDesc = $isCa
+            ? ('Tax Agent Case Review, ITR Preparation & E-Filing Advisory – AY ' . $ay . ' (Case #' . ($payment->payment_details['agent_request_id'] ?? $payment->id) . ')')
+            : ('Guided Income Tax Return Preparation, Document Reconciliation & E-Filing – AY ' . $ay);
+
+        $discount = (float)($payment->payment_details['discount_amount'] ?? 0);
+        $coupon = $payment->payment_details['coupon_code'] ?? null;
+
+        return [
+            'invoice_number' => $invoiceNumber,
+            'invoice_date' => $payment->paid_at ? $payment->paid_at->format('d M Y') : now()->format('d M Y'),
+            'invoice_time' => $payment->paid_at ? $payment->paid_at->format('h:i A') : now()->format('h:i A'),
+            'financial_year' => $fy,
+            'assessment_year' => $ay,
+            'place_of_supply' => 'Maharashtra (27)',
+            'reverse_charge' => 'No',
+            'firm' => [
+                'name' => 'TiQTAX Technologies Private Limited',
+                'trade_name' => 'TIQ TAX Compliance & Advisory Practice',
+                'cin' => 'U72900MH2024PTC123456',
+                'gstin' => '27AABCT9988F1Z4',
+                'pan' => 'AABCT9988F',
+                'sac_code' => '998231',
+                'sac_description' => 'Accounting, auditing, tax preparation and bookkeeping services',
+                'address_line1' => 'Level 4, Tech Park, BKC, Bandra (East)',
+                'city_state_pincode' => 'Mumbai, Maharashtra - 400051',
+                'country' => 'India',
+                'email' => 'billing@tiqtax.com',
+                'phone' => '+91 (022) 6900-8800',
+                'website' => 'https://tiqtax.com',
+                'state_code' => '27',
+            ],
+            'customer' => [
+                'name' => $clientName,
+                'email' => $clientEmail,
+                'phone' => $clientPhone,
+                'pan' => $clientPan,
+                'state' => 'Maharashtra',
+                'state_code' => '27',
+            ],
+            'service' => [
+                'type' => $isCa ? 'ca_assisted' : 'self_filing',
+                'title' => $serviceTitle,
+                'description' => $serviceDesc,
+                'sac_code' => '998231',
+                'qty' => 1,
+            ],
+            'financials' => [
+                'base_rate' => $amount + $discount,
+                'discount' => $discount,
+                'coupon_code' => $coupon,
+                'taxable_amount' => $taxable,
+                'cgst_rate' => 9.0,
+                'cgst_amount' => $cgst,
+                'sgst_rate' => 9.0,
+                'sgst_amount' => $sgst,
+                'total_gst' => $gstTotal,
+                'total_amount' => $amount,
+                'amount_in_words' => $this->convertAmountToWords($amount),
+                'currency' => 'INR',
+                'currency_symbol' => '₹',
+            ],
+            'payment' => [
+                'status' => 'PAID',
+                'gateway' => 'Razorpay Gateway',
+                'payment_id' => $payment->razorpay_payment_id ?: ('RZP_VERIFIED_' . $payment->id),
+                'order_id' => $payment->razorpay_order_id ?: ('ORD_' . $payment->id),
+                'paid_at' => $payment->paid_at ? $payment->paid_at->format('d M Y, h:i A') : now()->format('d M Y, h:i A'),
+                'method' => $payment->payment_details['method'] ?? 'Online (UPI / NetBanking / Cards)',
+            ],
+        ];
+    }
+
+    private function convertAmountToWords($number)
+    {
+        $no = floor($number);
+        $point = round($number - $no, 2) * 100;
+        $digits_1 = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+        $digits_2 = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+        if ($no == 0) {
+            return 'Rupees Zero Only';
+        }
+
+        $words = [];
+        $crore = floor($no / 10000000);
+        $no = $no % 10000000;
+        $lakh = floor($no / 100000);
+        $no = $no % 100000;
+        $thousand = floor($no / 1000);
+        $no = $no % 1000;
+        $hundred = floor($no / 100);
+        $no = $no % 100;
+
+        if ($crore > 0) {
+            $words[] = ($crore < 20 ? $digits_1[$crore] : $digits_2[floor($crore / 10)] . ' ' . $digits_1[$crore % 10]) . ' Crore';
+        }
+        if ($lakh > 0) {
+            $words[] = ($lakh < 20 ? $digits_1[$lakh] : $digits_2[floor($lakh / 10)] . ' ' . $digits_1[$lakh % 10]) . ' Lakh';
+        }
+        if ($thousand > 0) {
+            $words[] = ($thousand < 20 ? $digits_1[$thousand] : $digits_2[floor($thousand / 10)] . ' ' . $digits_1[$thousand % 10]) . ' Thousand';
+        }
+        if ($hundred > 0) {
+            $words[] = $digits_1[$hundred] . ' Hundred';
+        }
+        if ($no > 0) {
+            $words[] = ($no < 20 ? $digits_1[$no] : $digits_2[floor($no / 10)] . ' ' . $digits_1[$no % 10]);
+        }
+
+        $result = 'Rupees ' . implode(' ', $words);
+        if ($point > 0) {
+            $result .= ' and ' . ($point < 20 ? $digits_1[$point] : $digits_2[floor($point / 10)] . ' ' . $digits_1[$point % 10]) . ' Paise';
+        }
+        $result .= ' Only';
+        return $result;
     }
 }
 

@@ -31,7 +31,7 @@ class NotificationSeeder extends Seeder
                 'category' => 'missing_doc',
                 'track' => 'hire_ca',
                 'title' => 'Action Required: Upload Form 16 Part B',
-                'message' => 'Your assigned CA Rahul Sharma noted that only Part A was uploaded. Part B (Salary Breakup) is required to claim eligible exemptions and deductions.',
+                'message' => 'Your assigned Tax Agent Rahul Sharma noted that only Part A was uploaded. Part B (Salary Breakup) is required to claim eligible exemptions and deductions.',
                 'action_url' => '/documents',
                 'action_label' => 'Upload Part B Now',
                 'priority' => 'urgent',
@@ -39,7 +39,7 @@ class NotificationSeeder extends Seeder
                 'due_date' => $today->copy()->addDays(2)->format('Y-m-d'),
                 'metadata' => [
                     'key' => 'trial_missing_doc',
-                    'requested_by' => 'CA Rahul Sharma',
+                    'requested_by' => 'Tax Agent Rahul Sharma',
                     'doc_name' => 'Form 16 Part B',
                 ],
             ]);
@@ -112,7 +112,7 @@ class NotificationSeeder extends Seeder
                 'category' => 'review_approval',
                 'track' => 'hire_ca',
                 'title' => 'ITR Computation Ready for Your Sign-Off',
-                'message' => 'CA Rahul Sharma has finalized your return computation showing a Net Refund of ₹18,420 under the New Tax Regime. Please review and approve.',
+                'message' => 'Tax Agent Rahul Sharma has finalized your return computation showing a Net Refund of ₹18,420 under the New Tax Regime. Please review and approve.',
                 'action_url' => '/agent/hire',
                 'action_label' => 'Review & Sign Off',
                 'priority' => 'high',

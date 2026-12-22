@@ -220,6 +220,16 @@ export default function IncomeDetailsStep({
   userPan = "ABCDE1234F",
   form16File = null,
   form26asFile = null,
+  finhubAis = null,
+  finhub26as = null,
+  realAisJson = null,
+  hasRealAis = false,
+  realInterestList = [],
+  realDividendList = [],
+  realCapitalGainsList = [],
+  realTdsList = [],
+  realSalaryList = [],
+  onOpenAisModal = null,
   incomeData = {},
   setIncomeData,
   chosenRegime = "new",
@@ -254,6 +264,146 @@ export default function IncomeDetailsStep({
     })()
   );
   const isItr2 = selectedItrForm === "ITR-2";
+
+  const resolvedAisJson =
+    realAisJson ||
+    finhubAis?.ais_json ||
+    (() => {
+      try {
+        const saved = localStorage.getItem("finhub_ais_response");
+        const parsed = saved ? JSON.parse(saved) : null;
+        return parsed?.ais_json || (parsed?.sections ? parsed : null);
+      } catch {
+        return null;
+      }
+    })();
+
+  const extractInterestFromAisJson = (aisJson, fallbackList = []) => {
+    if (Array.isArray(fallbackList) && fallbackList.length > 0) {
+      return fallbackList.map((item, idx) => ({
+        id: `real_int_${idx}`,
+        bankName: item.source || "Bank / Institution",
+        accountNo: item.account_number || "-",
+        type: item.account_type || item.type || "Savings Account",
+        section: item.info_code || "SFT-016",
+        amount: Number(item.amount || 0),
+        tds: 0,
+        aisVal: Number(item.amount || 0),
+        as26Val: Number(item.amount || 0),
+        sources: ["AIS"],
+        edited: false,
+      }));
+    }
+    const rows = [];
+    const sftSec = (aisJson?.sections || []).find((s) => s.key === "sft");
+    (sftSec?.elements || []).forEach((el, eIdx) => {
+      const title = el.title || "";
+      const summaries = el.summary || [];
+      const details = el.details || [];
+      summaries.forEach((sum, sIdx) => {
+        const desc = sum.information_description || title;
+        const code = sum.information_code || "SFT";
+        if (
+          /interest/i.test(title) ||
+          /interest/i.test(desc) ||
+          /SFT-016|SFT-005/i.test(code)
+        ) {
+          const det = details[sIdx] || details[0] || {};
+          const amt = Number(String(det.interest_amount ?? sum.amount ?? 0).replace(/,/g, "")) || 0;
+          rows.push({
+            id: `real_int_${eIdx}_${sIdx}`,
+            bankName: sum.information_source || "Bank / Institution",
+            accountNo: det.account_number || "-",
+            type: det.account_type || title || "Savings",
+            section: code,
+            amount: amt,
+            tds: 0,
+            aisVal: amt,
+            as26Val: amt,
+            sources: ["AIS"],
+            edited: false,
+          });
+        }
+      });
+    });
+    return rows;
+  };
+
+  const extractCgFromAis = (aisJson, cgList = [], incData = {}) => {
+    const stcg = [];
+    const ltcg = [];
+    const mf = [];
+    const sftSec = (aisJson?.sections || []).find((s) => s.key === "sft");
+    const elements = (sftSec?.elements || []).length > 0 ? sftSec.elements : cgList;
+
+    (elements || []).forEach((el, eIdx) => {
+      const code = el.info_code || el.summary?.[0]?.information_code || "";
+      const title = el.title || "";
+      if (!((/sale of/i.test(title) || /^SFT-?1[78]/i.test(code)) && !/Pur|OTU/i.test(code))) {
+        return;
+      }
+      (el.details || []).forEach((det, dIdx) => {
+        if (det.status && det.status.toLowerCase() !== "active") return;
+        const sale = Math.round(Number(String(det.sales_consideration || 0).replace(/,/g, "")) || 0);
+        const cost = Math.round(Number(String(det.cost_of_acquisition || 0).replace(/,/g, "")) || 0);
+        const gain = sale - cost;
+        const isLong = /long/i.test(det.asset_type || "");
+        const isMf = /mutual fund/i.test(`${det.security_class || ""} ${el.description || ""}`);
+        const row = {
+          id: `real_cg_${eIdx}_${dIdx}`,
+          scripName: det.security_name_security_code || det.amc_name_code || title || "Security",
+          saleValue: sale,
+          cost,
+          gain,
+          date: det.date_of_sale_transfer || "",
+          taxRate: isLong ? "12.5% (Sec 112A)" : "20% (Sec 111A)",
+          sourceTag: "AIS",
+          aisVal: gain,
+          edited: false,
+        };
+        if (isLong) {
+          if (isMf) mf.push(row);
+          else ltcg.push(row);
+        } else {
+          stcg.push(row);
+        }
+      });
+    });
+
+    if (stcg.length === 0 && Number(incData.stcg || 0) !== 0) {
+      stcg.push({
+        id: "real_cg_st_summary",
+        scripName: "Short Term Capital Gains (AIS / ITR)",
+        saleValue: Number(incData.stcgSaleValue || incData.stcg || 0),
+        cost: Number(incData.stcgCost || 0),
+        gain: Number(incData.stcg || 0),
+        date: "",
+        taxRate: "20% (Sec 111A)",
+        sourceTag: "AIS",
+        aisVal: Number(incData.stcg || 0),
+        edited: false,
+      });
+    }
+    if (ltcg.length === 0 && mf.length === 0 && Number(incData.ltcg || 0) !== 0) {
+      ltcg.push({
+        id: "real_cg_lt_summary",
+        scripName: "Long Term Capital Gains u/s 112A (AIS / ITR)",
+        saleValue: Number(incData.ltcgSaleValue || incData.ltcg || 0),
+        cost: Number(incData.ltcgCost || 0),
+        gain: Number(incData.ltcg || 0),
+        date: "",
+        taxRate: "12.5% (Sec 112A)",
+        sourceTag: "AIS",
+        aisVal: Number(incData.ltcg || 0),
+        edited: false,
+      });
+    }
+
+    return { stcg, ltcg, mf };
+  };
+
+  const useRealAis = Boolean(hasRealAis || resolvedAisJson || (realInterestList && realInterestList.length > 0));
+  const useEmptyOrReal = isBlankUser || useRealAis;
 
   // Standard deduction amount based on active regime (Old: ₹50,000 | New: ₹75,000)
   const defaultStdDeduction = chosenRegime === "old" ? 50000 : 75000;
@@ -307,104 +457,53 @@ export default function IncomeDetailsStep({
 
   // House Property state (Self-Occupied vs Let-Out)
   const [hpType, setHpType] = useState("self"); // 'self' | 'let_out'
-  const [hpDetails, setHpDetails] = useState(() => {
-    if (isBlankUser) return { rentReceived: 0, municipalTax: 0, loanInterest: 0 };
-    return {
-      rentReceived: 0,
-      municipalTax: 0,
-      loanInterest: 180000,
-    };
-  });
+  const [hpDetails, setHpDetails] = useState({ rentReceived: 0, municipalTax: 0, loanInterest: 0 });
 
   // Modal edit state
   const [editModalOpen, setEditModalOpen] = useState(false);
 
-  // 1. SALARY FIELD VALUES & SOURCE DATA
-  // Merged from AIS, 26AS, Form 16
+  // 1. SALARY FIELD VALUES & SOURCE DATA (populated from real AIS / Form 16 only)
   const [salaryFields, setSalaryFields] = useState(() => {
-    if (isBlankUser) {
-      return {
-        grossSalary: {
-          val: Number(incomeData.salary || 0),
-          ais: 0,
-          as26: 0,
-          f16: 0,
-          sources: [],
-          edited: false,
-        },
-        hraExemption: {
-          val: 0,
-          ais: 0,
-          as26: null,
-          f16: 0,
-          sources: [],
-          edited: false,
-        },
-        ltaExemption: {
-          val: 0,
-          ais: null,
-          as26: null,
-          f16: 0,
-          sources: [],
-          edited: false,
-        },
-        standardDeduction: {
-          val: 0,
-          ais: null,
-          as26: null,
-          f16: 0,
-          sources: [],
-          edited: false,
-        },
-        professionalTax: {
-          val: 0,
-          ais: null,
-          as26: null,
-          f16: 0,
-          sources: [],
-          edited: false,
-        },
-      };
-    }
+    const realGross = (realSalaryList || []).reduce((a, s) => a + Number(s.gross_salary || 0), 0) || Number(incomeData.salary || 0);
     return {
       grossSalary: {
-        val: Number(incomeData.salary || 1250000),
-        ais: 1250000,
-        as26: 1250000,
-        f16: 1250000,
-        sources: ["AIS", "26AS", "Form16"],
+        val: realGross,
+        ais: realGross > 0 ? realGross : null,
+        as26: form26asFile?.parsed?.grossSalary ? Number(form26asFile.parsed.grossSalary) : null,
+        f16: form16File?.parsed?.grossSalary ? Number(form16File.parsed.grossSalary) : null,
+        sources: realGross > 0 ? ["AIS"] : [],
         edited: false,
       },
       hraExemption: {
-        val: 120000,
-        ais: 120000,
+        val: Number(form16File?.parsed?.hraExemption || 0),
+        ais: 0,
         as26: null,
-        f16: 120000,
-        sources: ["AIS", "Form16"],
+        f16: Number(form16File?.parsed?.hraExemption || 0),
+        sources: form16File?.parsed?.hraExemption ? ["Form16"] : [],
         edited: false,
       },
       ltaExemption: {
-        val: 25000,
+        val: 0,
         ais: null,
         as26: null,
-        f16: 25000,
-        sources: ["Form16"],
+        f16: 0,
+        sources: [],
         edited: false,
       },
       standardDeduction: {
-        val: defaultStdDeduction,
+        val: realGross > 0 ? defaultStdDeduction : 0,
         ais: null,
         as26: null,
-        f16: defaultStdDeduction,
-        sources: ["Form16"],
+        f16: realGross > 0 ? defaultStdDeduction : 0,
+        sources: realGross > 0 ? ["Form16"] : [],
         edited: false,
       },
       professionalTax: {
-        val: 2500,
+        val: Number(form16File?.parsed?.professionalTax || 0),
         ais: null,
         as26: null,
-        f16: 2500,
-        sources: ["Form16"],
+        f16: Number(form16File?.parsed?.professionalTax || 0),
+        sources: form16File?.parsed?.professionalTax ? ["Form16"] : [],
         edited: false,
       },
     };
@@ -431,144 +530,32 @@ export default function IncomeDetailsStep({
     });
   }, [chosenRegime]);
 
-  // 2. INTEREST INCOME DATA (Bank-wise rows)
+  // 2. INTEREST INCOME DATA (Bank-wise rows from real AIS)
   const [interestRows, setInterestRows] = useState(() => {
-    if (isBlankUser) return [];
-    return [
-      {
-        id: "int_1",
-        bankName: "HDFC Bank Ltd",
-        accountNo: "XXXXXX6450",
-        type: "Savings Account",
-        section: "80TTA",
-        amount: 14200,
-        tds: 0,
-        aisVal: 14200,
-        as26Val: 14200,
-        sources: ["AIS", "26AS"],
-        edited: false,
-      },
-      {
-        id: "int_2",
-        bankName: "State Bank of India",
-        accountNo: "XXXXXX3312",
-        type: "Term / Fixed Deposit",
-        section: "194A",
-        amount: 28500,
-        tds: 2850,
-        aisVal: 28500,
-        as26Val: 28500,
-        sources: ["AIS", "26AS"],
-        edited: false,
-      },
-      {
-        id: "int_3",
-        bankName: "ICICI Bank Ltd",
-        accountNo: "XXXXXX9018",
-        type: "Recurring Deposit",
-        section: "194A",
-        amount: 12000,
-        tds: 1200,
-        aisVal: 12000,
-        as26Val: isMatchedUser ? 12000 : 10000, // 100% matched for matched@tiqtax.in (MATCH1234F); mismatch for demo
-        sources: ["AIS", "26AS"],
-        edited: false,
-      },
-    ];
+    return extractInterestFromAisJson(resolvedAisJson, realInterestList);
   });
 
-  // 3. DIVIDEND INCOME DATA (Company-wise rows)
-  const [dividendRows, setDividendRows] = useState(() => {
-    if (isBlankUser) return [];
-    return [
-      {
-        id: "div_1",
-        companyName: "Reliance Industries Ltd",
-        infoCode: "DIV-194",
-        amount: 5400,
-        tds: 540,
-        aisVal: 5400,
-        as26Val: 5400,
-        sources: ["AIS", "26AS"],
-        edited: false,
-      },
-      {
-        id: "div_2",
-        companyName: "Tata Consultancy Services Ltd",
-        infoCode: "DIV-194",
-        amount: 3000,
-        tds: 300,
-        aisVal: 3000,
-        as26Val: 3000,
-        sources: ["AIS", "26AS"],
-        edited: false,
-      },
-      {
-        id: "div_3",
-        companyName: "Infosys Ltd",
-        infoCode: "DIV-194",
-        amount: 2500,
-        tds: 250,
-        aisVal: 2500,
-        as26Val: 2500,
-        sources: ["AIS", "26AS"],
-        edited: false,
-      },
-    ];
-  });
+  // 3. DIVIDEND INCOME DATA (Company-wise rows from real AIS)
+  const [dividendRows, setDividendRows] = useState(() =>
+    (realDividendList || []).map((d, i) => ({
+      id: `real_div_${i}`,
+      companyName: d.source || d.description || "Dividend Income",
+      infoCode: d.info_code || "DIV-194",
+      amount: Number(d.amount || 0),
+      tds: 0,
+      aisVal: Number(d.amount || 0),
+      as26Val: null,
+      sources: ["AIS"],
+      edited: false,
+    }))
+  );
 
-  // 4. CAPITAL GAINS DATA (Equity STCG, Equity LTCG, Mutual Funds)
-  const [cgData, setCgData] = useState(() => {
-    if (isBlankUser) return { stcg: [], ltcg: [], mf: [] };
-    return {
-      stcg: [
-        {
-          id: "cg_st_1",
-          scripName: "HDFC Bank Ltd",
-          saleValue: 150000,
-          cost: 110000,
-          gain: 40000,
-          date: "14-Nov-2025",
-          taxRate: "20% (Sec 111A)",
-          sourceTag: "AIS",
-          aisVal: 40000,
-          edited: false,
-        },
-      ],
-      ltcg: [
-        {
-          id: "cg_lt_1",
-          scripName: "Reliance Industries Ltd",
-          saleValue: 320000,
-          cost: 255000,
-          gain: 65000,
-          date: "04-Jan-2026",
-          taxRate: "12.5% (Sec 112A)",
-          sourceTag: "AIS",
-          aisVal: 65000,
-          edited: false,
-        },
-      ],
-      mf: [
-        {
-          id: "cg_mf_1",
-          scripName: "Nippon India Small Cap Fund (Growth)",
-          saleValue: 180000,
-          cost: 145000,
-          gain: 35000,
-          date: "20-Feb-2026",
-          taxRate: "12.5% (Equity MF)",
-          sourceTag: "AIS",
-          aisVal: 35000,
-          edited: false,
-        },
-      ],
-    };
-  });
+  // 4. CAPITAL GAINS DATA (from real AIS SFT-17/18)
+  const [cgData, setCgData] = useState(() => extractCgFromAis(resolvedAisJson, realCapitalGainsList, incomeData));
 
   // 6. OTHER SOURCES INCOME DATA
   const [otherSources, setOtherSources] = useState(() => {
-    if (isBlankUser) {
+    if (useEmptyOrReal) {
       return [
         {
           id: "os_1",
@@ -729,9 +716,9 @@ export default function IncomeDetailsStep({
   // Other Sources Total
   const totalOtherSources = otherSources.reduce((acc, row) => acc + (Number(row.amount) || 0), 0);
 
-  // Total Gross Income
+  // Total Gross Income (ITD PartB-TI GrossTotalIncome: Net Salary + Interest + Dividend + CG + HP + Other)
   const totalGrossIncome =
-    salaryFields.grossSalary.val +
+    netTaxableSalary +
     totalInterest +
     totalDividend +
     (isItr2 ? totalCapitalGains : 0) +
@@ -954,8 +941,293 @@ export default function IncomeDetailsStep({
     }, 400);
   };
 
+  // Sync real AIS JSON data into editable Step 3 fields whenever real AIS data arrives
+  useEffect(() => {
+    if (!useRealAis) return;
+    const realRows = extractInterestFromAisJson(resolvedAisJson, realInterestList);
+    setInterestRows(realRows);
+    setDividendRows(
+      (realDividendList || []).map((d, i) => ({
+        id: `real_div_${i}`,
+        companyName: d.source || d.description || "Dividend Income",
+        infoCode: d.info_code || "DIV-194",
+        amount: Number(d.amount || 0),
+        tds: 0,
+        aisVal: Number(d.amount || 0),
+        as26Val: null,
+        sources: ["AIS"],
+        edited: false,
+      }))
+    );
+    setCgData(extractCgFromAis(resolvedAisJson, realCapitalGainsList, incomeData));
+    setHpDetails({ rentReceived: 0, municipalTax: 0, loanInterest: 0 });
+    const realGross = (realSalaryList || []).reduce((a, s) => a + Number(s.gross_salary || 0), 0);
+    setSalaryFields({
+      grossSalary: {
+        val: realGross,
+        ais: realGross > 0 ? realGross : null,
+        as26: form26asFile?.parsed?.grossSalary ? Number(form26asFile.parsed.grossSalary) : null,
+        f16: form16File?.parsed?.grossSalary ? Number(form16File.parsed.grossSalary) : null,
+        sources: realGross > 0 ? ["AIS"] : [],
+        edited: false,
+      },
+      hraExemption: { val: 0, ais: 0, as26: null, f16: 0, sources: [], edited: false },
+      ltaExemption: { val: 0, ais: null, as26: null, f16: 0, sources: [], edited: false },
+      standardDeduction: { val: realGross > 0 ? defaultStdDeduction : 0, ais: null, as26: null, f16: null, sources: realGross > 0 ? ["AIS"] : [], edited: false },
+      professionalTax: { val: 0, ais: null, as26: null, f16: 0, sources: [], edited: false },
+    });
+  }, [hasRealAis, realAisJson, realInterestList?.length, realDividendList?.length, realSalaryList?.length]);
+
   return (
     <div style={{ paddingBottom: "110px", position: "relative" }}>
+      {/* ── LIVE DOWNLOADED AIS DATA (PRIORITIZED REAL DATA) ── */}
+      {(() => {
+        const liveAis =
+          finhubAis ||
+          (() => {
+            try {
+              const saved = localStorage.getItem("finhub_ais_response");
+              return saved ? JSON.parse(saved) : null;
+            } catch {
+              return null;
+            }
+          })();
+        const storedClientId = localStorage.getItem("finhub_client_id");
+        const aisJson = resolvedAisJson || liveAis?.ais_json || (liveAis?.sections ? liveAis : null);
+        const genInfo = aisJson?.general_information?.[0] || null;
+        const sections = aisJson?.sections || [];
+        if (!liveAis && !storedClientId && !aisJson) return null;
+        const isSuccess = Boolean(liveAis?.success || liveAis?.aisFile || aisJson);
+        return (
+          <div
+            style={{
+              background: isSuccess ? "#f0fdf4" : "#fffbeb",
+              border: isSuccess ? "1.5px solid #86efac" : "1.5px solid #fcd34d",
+              borderRadius: "14px",
+              padding: "16px 20px",
+              marginBottom: "20px",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+              <div>
+                <div style={{ fontSize: "14px", fontWeight: "800", color: isSuccess ? "#166534" : "#92400e" }}>
+                  {isSuccess
+                    ? `✅ Real-Time Downloaded AIS Statement (${aisJson?.financial_year || liveAis?.financialYear || assessmentYear})`
+                    : `⚠️ Live AIS Response: ${liveAis?.error || "Pending AIS Fetch"}`}
+                </div>
+                <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", fontSize: "12.5px", color: "#334155", marginTop: "4px" }}>
+                  <span><strong>Client ID:</strong> <code>{liveAis?.clientId || storedClientId || "-"}</code></span>
+                  {(genInfo?.permanent_account_number_pan || liveAis?.panNo) && (
+                    <span><strong>PAN:</strong> {genInfo?.permanent_account_number_pan || liveAis?.panNo}</span>
+                  )}
+                  {liveAis?.status && <span><strong>Status:</strong> {liveAis.status}</span>}
+                  {(aisJson?.financial_year || liveAis?.financialYear) && (
+                    <span><strong>FY:</strong> {aisJson?.financial_year || liveAis?.financialYear}</span>
+                  )}
+                  {liveAis?.fileType && <span><strong>File Type:</strong> {liveAis.fileType}</span>}
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                {liveAis?.aisFile && (
+                  <a
+                    href={liveAis.aisFile}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      background: "#16a34a",
+                      color: "#fff",
+                      padding: "7px 14px",
+                      borderRadius: "8px",
+                      fontSize: "12px",
+                      fontWeight: "700",
+                      textDecoration: "none",
+                    }}
+                  >
+                    📄 Download AIS File
+                  </a>
+                )}
+                {onOpenAisModal && (
+                  <button
+                    type="button"
+                    onClick={onOpenAisModal}
+                    style={{
+                      background: "#0f172a",
+                      color: "#fff",
+                      border: "none",
+                      padding: "7px 14px",
+                      borderRadius: "8px",
+                      fontSize: "12px",
+                      fontWeight: "700",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {liveAis?.aisFile ? "Preview AIS & JSON" : "Fetch / View AIS Data"}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Taxpayer General Information from Real AIS JSON */}
+            {genInfo && (
+              <div style={{ marginTop: "14px", background: "#ffffff", border: "1px solid #bbf7d0", borderRadius: "10px", padding: "12px 14px" }}>
+                <div style={{ fontSize: "12px", fontWeight: "800", color: "#166534", marginBottom: "8px", textTransform: "uppercase" }}>
+                  Taxpayer General Information (AIS)
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "8px", fontSize: "12.5px", color: "#1e293b" }}>
+                  <div><strong>Name:</strong> {genInfo.name_of_assessee || "-"}</div>
+                  <div><strong>PAN:</strong> {genInfo.permanent_account_number_pan || "-"}</div>
+                  <div><strong>Aadhaar:</strong> {genInfo.aadhaar_number || "-"}</div>
+                  <div><strong>DOB:</strong> {genInfo.date_of_birth || "-"}</div>
+                  <div><strong>Mobile:</strong> {genInfo.mobile_number || "-"}</div>
+                  <div><strong>Email:</strong> {genInfo.e_mail_address || "-"}</div>
+                  {genInfo.address && <div style={{ gridColumn: "1 / -1" }}><strong>Address:</strong> {genInfo.address}</div>}
+                </div>
+              </div>
+            )}
+
+            {/* AIS Sections Breakdown (Part B1..B7) */}
+            {sections.length > 0 && (
+              <div style={{ marginTop: "12px", display: "flex", flexDirection: "column", gap: "10px" }}>
+                {sections.map((sec, sIdx) => {
+                  const nonEmptyElements = (sec.elements || []).filter(
+                    (el) => (el.summary && el.summary.length > 0) || (el.details && el.details.length > 0)
+                  );
+                  return (
+                    <div key={sec.key || sIdx} style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "12px 14px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: nonEmptyElements.length > 0 ? "8px" : "0" }}>
+                        <div style={{ fontSize: "12.5px", fontWeight: "800", color: "#0f172a" }}>
+                          {sec.heading || sec.title} <span style={{ fontWeight: "500", color: "#64748b", fontSize: "11.5px" }}>({sec.title})</span>
+                        </div>
+                        <span style={{ fontSize: "11px", fontWeight: "700", padding: "2px 8px", borderRadius: "999px", background: nonEmptyElements.length > 0 ? "#dcfce7" : "#f1f5f9", color: nonEmptyElements.length > 0 ? "#166534" : "#64748b" }}>
+                          {nonEmptyElements.length > 0 ? `${nonEmptyElements.length} Record(s)` : "Nil / No Data"}
+                        </span>
+                      </div>
+
+                      {nonEmptyElements.map((el, eIdx) => (
+                        <div key={eIdx} style={{ marginTop: "8px" }}>
+                          {el.title && <div style={{ fontSize: "12px", fontWeight: "700", color: "#334155", marginBottom: "6px" }}>{el.title}</div>}
+                          {el.summary && el.summary.length > 0 && (
+                            <div style={{ overflowX: "auto", marginBottom: "6px" }}>
+                              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+                                <thead>
+                                  <tr style={{ background: "#f8fafc", textAlign: "left" }}>
+                                    <th style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}>Code</th>
+                                    <th style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}>Description</th>
+                                    <th style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}>Information Source</th>
+                                    <th style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}>Count</th>
+                                    <th style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}>Amount (₹)</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {el.summary.map((sum, i) => (
+                                    <tr key={i}>
+                                      <td style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}><code>{sum.information_code}</code></td>
+                                      <td style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}>{sum.information_description}</td>
+                                      <td style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}>{sum.information_source}</td>
+                                      <td style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}>{sum.count}</td>
+                                      <td style={{ padding: "6px 8px", border: "1px solid #e2e8f0", fontWeight: "700" }}>₹{sum.amount}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                          {el.details && el.details.length > 0 && (
+                            <div style={{ overflowX: "auto" }}>
+                              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11.5px" }}>
+                                <thead>
+                                  <tr style={{ background: "#f1f5f9", textAlign: "left" }}>
+                                    {Object.keys(el.details[0]).map((col) => (
+                                      <th key={col} style={{ padding: "5px 8px", border: "1px solid #e2e8f0", textTransform: "capitalize" }}>
+                                        {col.replace(/_/g, " ")}
+                                      </th>
+                                    ))}
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {el.details.map((det, dIdx) => (
+                                    <tr key={dIdx}>
+                                      {Object.keys(el.details[0]).map((col) => (
+                                        <td key={col} style={{ padding: "5px 8px", border: "1px solid #e2e8f0" }}>
+                                          {String(det[col] ?? "-")}
+                                        </td>
+                                      ))}
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {/* Live Form 26AS / TDS Statements */}
+            {(() => {
+              const live26as =
+                finhub26as ||
+                (() => {
+                  try {
+                    const saved = localStorage.getItem("finhub_26as_response");
+                    return saved ? JSON.parse(saved) : null;
+                  } catch {
+                    return null;
+                  }
+                })();
+              if (!live26as) return null;
+              const tdsList = Array.isArray(live26as.tds) ? live26as.tds : [];
+              return (
+                <div style={{ marginTop: "12px", background: "#ffffff", border: "1px solid #bae6fd", borderRadius: "10px", padding: "12px 14px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px", flexWrap: "wrap", gap: "8px" }}>
+                    <div style={{ fontSize: "12.5px", fontWeight: "800", color: "#0369a1" }}>
+                      🛡️ Form 26AS / TDS Statements {live26as.panNo ? `(PAN: ${live26as.panNo})` : ""}
+                    </div>
+                    <span style={{ fontSize: "11px", fontWeight: "700", padding: "2px 8px", borderRadius: "999px", background: live26as.success ? "#dcfce7" : "#fef2f2", color: live26as.success ? "#166534" : "#b91c1c" }}>
+                      {live26as.success ? `${tdsList.length} Statement(s)` : (live26as.error || live26as.message || "Unavailable")}
+                    </span>
+                  </div>
+                  {tdsList.length > 0 && (
+                    <div style={{ overflowX: "auto" }}>
+                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+                        <thead>
+                          <tr style={{ background: "#f8fafc", textAlign: "left" }}>
+                            <th style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}>TDS ID</th>
+                            <th style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}>AY</th>
+                            <th style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}>Message</th>
+                            <th style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}>Code</th>
+                            <th style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}>Download</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {tdsList.map((row, idx) => (
+                            <tr key={row.tdsId || idx}>
+                              <td style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}><code>{row.tdsId}</code></td>
+                              <td style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}>{row.assessmentYear || "-"}</td>
+                              <td style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}>{row.message || "-"}</td>
+                              <td style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}><code>{row.messageCode || "-"}</code></td>
+                              <td style={{ padding: "6px 8px", border: "1px solid #e2e8f0" }}>
+                                {row.downloadLink ? (
+                                  <a href={row.downloadLink} target="_blank" rel="noopener noreferrer" style={{ color: "#0284c7", fontWeight: "700" }}>
+                                    📄 Download PDF
+                                  </a>
+                                ) : "-"}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+        );
+      })()}
+
       {/* ── HEADER BANNER ── */}
       {!hideHeader && (
         <div
@@ -1106,9 +1378,9 @@ export default function IncomeDetailsStep({
                   )}
                 </div>
                 <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
-                  Employer: <strong>{incomeData.employerName || (isBlankUser ? "Not Provided (Upload Form 16)" : "TechCorp Solutions Pvt Ltd")}</strong>
-                  &nbsp;|&nbsp; TAN: <code>{form16File?.parsed?.employerTan || (isBlankUser ? "NOT_LINKED" : "MUMB12345C")}</code>
-                  &nbsp;·&nbsp; Sources: {isBlankUser && !form16File ? "None (Upload Form 16 to auto-fill)" : "AIS (Sec 192) · Form 26AS · Form 16"}
+                  Employer: <strong>{incomeData.employerName || form16File?.parsed?.employerName || "Not Provided (No Salary in AIS)"}</strong>
+                  &nbsp;|&nbsp; TAN: <code>{form16File?.parsed?.employerTan || "NOT_LINKED"}</code>
+                  &nbsp;·&nbsp; Sources: {form16File ? "Form 16" : realSalaryList?.length ? "AIS (Sec 192)" : "None"}
                 </div>
               </div>
             </div>
@@ -1609,23 +1881,16 @@ export default function IncomeDetailsStep({
                         padding: "16px",
                       }}
                     >
-                      <Form16TableView
-                        data={
-                          form16File?.parsed || {
-                            employerName: incomeData.employerName || "TechCorp Solutions Pvt Ltd",
-                            employerTan: "MUMB12345C",
-                            grossSalary: salaryFields.grossSalary.val,
-                            salary17_1: salaryFields.grossSalary.val,
-                            perquisites17_2: 0,
-                            profits17_3: 0,
-                            totalTdsDeducted: 115000,
-                            standardDeduction: salaryFields.standardDeduction.val,
-                            professionalTax: salaryFields.professionalTax.val,
-                            assessmentYear: assessmentYear || "2026-27",
-                          }
-                        }
-                        showFullAnnexure={true}
-                      />
+                      {form16File?.parsed ? (
+                        <Form16TableView
+                          data={form16File.parsed}
+                          showFullAnnexure={true}
+                        />
+                      ) : (
+                        <div style={{ fontSize: "13px", color: "#64748b", textAlign: "center", padding: "12px" }}>
+                          No Form 16 uploaded. Upload Form 16 in Step 2 to view employer salary &amp; TDS annexure.
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -2107,7 +2372,7 @@ export default function IncomeDetailsStep({
           <SectionSkeleton rows={4} title="Aggregating Schedule CG (STCG/LTCG) from AIS SFT-006…" />
         ) : (
           <div
-            ref={sectionRefs.capitalGains}
+            ref={sectionRefs.capitalGains} 
             style={{
               background: "#fff",
               borderRadius: "16px",

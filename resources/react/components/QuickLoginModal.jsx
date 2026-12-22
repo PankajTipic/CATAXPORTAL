@@ -248,7 +248,7 @@ export default function QuickLoginModal({ isOpen, onClose }) {
               }}
             >
               <Briefcase size={15} color="#7C3AED" />
-              CA Firm Portal →
+              Tax Agent Portal →
             </button>
           </div>
 

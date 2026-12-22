@@ -13,7 +13,7 @@ class RoleUsersSeeder extends Seeder
         $admin = User::firstOrCreate(
             ['email' => 'admin@cataxportal.com'],
             [
-                'name' => 'CA Principal Partner (Admin)',
+                'name' => 'Principal Tax Agent (Admin)',
                 'phone' => '9820011223',
                 'password' => Hash::make('admin123'),
                 'role' => 'admin',
@@ -24,7 +24,7 @@ class RoleUsersSeeder extends Seeder
         $emp1 = User::firstOrCreate(
             ['email' => 'rahul.ca@cataxportal.com'],
             [
-                'name' => 'CA Rahul Sharma (Tax Associate)',
+                'name' => 'Rahul Sharma (Tax Associate)',
                 'phone' => '9811223344',
                 'password' => Hash::make('employee123'),
                 'role' => 'employee',
@@ -35,7 +35,7 @@ class RoleUsersSeeder extends Seeder
         $emp2 = User::firstOrCreate(
             ['email' => 'sneha.ca@cataxportal.com'],
             [
-                'name' => 'CA Sneha Patil (Senior Filing Specialist)',
+                'name' => 'Sneha Patil (Senior Filing Specialist)',
                 'phone' => '9899887766',
                 'password' => Hash::make('employee123'),
                 'role' => 'employee',

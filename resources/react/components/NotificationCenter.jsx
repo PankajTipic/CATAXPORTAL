@@ -400,7 +400,7 @@ export default function NotificationCenter({ style, align = "right", track: prop
               {[
                 { id: "all", label: "All", count: unreadCount },
                 { id: "self", label: "Self Filing", count: selfUnreadCount },
-                { id: "hire_ca", label: "Hire CA", count: hireCaUnreadCount },
+                { id: "hire_ca", label: "Hire Tax Agent", count: hireCaUnreadCount },
                 { id: "notices", label: "Notices", count: noticesUnreadCount },
               ].map((trk) => {
                 const isSelected = activeTrack === trk.id;
@@ -502,14 +502,14 @@ export default function NotificationCenter({ style, align = "right", track: prop
                   {activeTrack === "self"
                     ? "No Self-Filing Reminders"
                     : activeTrack === "hire_ca"
-                    ? "No Pending CA Actions"
+                    ? "No Pending Tax Agent Actions"
                     : "All Caught Up!"}
                 </h6>
                 <p style={{ fontSize: "12px", color: "#64748b", margin: 0 }}>
                   {activeTrack === "self"
                     ? "Your self-filed returns and deadlines are currently in order."
                     : activeTrack === "hire_ca"
-                    ? "Your assigned CA has all needed items. No action required from you right now."
+                    ? "Your assigned Tax Agent has all needed items. No action required from you right now."
                     : "No pending compliance tasks or deadlines."}
                 </p>
                 <button
@@ -687,7 +687,7 @@ export default function NotificationCenter({ style, align = "right", track: prop
               color: "#64748b",
             }}
           >
-            <span>Viewing: <strong>{activeTrack === "self" ? "Self Filing Only" : activeTrack === "hire_ca" ? "Hire CA Only" : activeTrack === "notices" ? "Notices Only" : "All Tracks"}</strong></span>
+            <span>Viewing: <strong>{activeTrack === "self" ? "Self Filing Only" : activeTrack === "hire_ca" ? "Hire Tax Agent Only" : activeTrack === "notices" ? "Notices Only" : "All Tracks"}</strong></span>
             <button
               onClick={seedSampleReminders}
               disabled={loading}

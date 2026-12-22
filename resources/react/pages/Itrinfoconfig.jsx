@@ -28,7 +28,7 @@ export const DEDUCTION_OPTIONS = [
 ];
 
 export const REGIME_PREFERENCES = [
-  { value: "ca_decide", label: "Let my CA decide (recommended)" },
+  { value: "ca_decide", label: "Let my Tax Agent decide (recommended)" },
   { value: "old", label: "Old regime" },
   { value: "new", label: "New regime" },
 ];

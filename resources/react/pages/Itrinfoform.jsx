@@ -131,7 +131,7 @@ export default function ItrInfoForm({ caseData, defaultPan = "", onSubmitted }) 
     if (incomeSources.length === 0) return "Please select at least one source of income.";
     if (bank.ifsc && !IFSC_REGEX.test(bank.ifsc.trim().toUpperCase())) return "IFSC code looks invalid (example: HDFC0001234).";
     if (bank.accountNumber && !/^[0-9]{9,18}$/.test(bank.accountNumber.trim())) return "Account number must be 9 to 18 digits.";
-    if (!consent) return "Please tick the consent box so your CA can fetch your AIS / Form 26AS.";
+    if (!consent) return "Please tick the consent box so your Tax Agent can fetch your AIS / Form 26AS.";
     return "";
   };
 
@@ -177,7 +177,7 @@ export default function ItrInfoForm({ caseData, defaultPan = "", onSubmitted }) 
         setError(data.message || "Could not submit. Please try again.");
       }
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to send your details to the CA. Please check your connection and try again.");
+      setError(err.response?.data?.message || "Failed to send your details to the Tax Agent. Please check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
@@ -192,7 +192,7 @@ export default function ItrInfoForm({ caseData, defaultPan = "", onSubmitted }) 
     <div style={S.card}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <span style={{ fontSize: 20 }}>📋</span>
-        <h2 style={S.h2}>Your CA accepted your request. Now share your ITR information</h2>
+        <h2 style={S.h2}>Your Tax Agent accepted your request. Now share your ITR information</h2>
       </div>
       <p style={S.sub}>
         Tell us about your income and upload your documents. Your CA uses this to prepare your return. You can see everything you
@@ -223,7 +223,7 @@ export default function ItrInfoForm({ caseData, defaultPan = "", onSubmitted }) 
       </div>
       {cfg && (
         <div style={{ marginTop: 12, fontSize: 12.5, color: "#475569", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, padding: "9px 12px" }}>
-          Likely ITR form: <strong>{cfg.likelyForm}</strong>. This is only a guide. Your CA decides the final form after reviewing your details.
+          Likely ITR form: <strong>{cfg.likelyForm}</strong>. This is only a guide. Your Tax Agent decides the final form after reviewing your details.
         </div>
       )}
 
@@ -343,11 +343,11 @@ export default function ItrInfoForm({ caseData, defaultPan = "", onSubmitted }) 
                 <option key={r.value} value={r.value}>{r.label}</option>
               ))}
             </select>
-            <div style={{ fontSize: 11.5, color: "#64748b", marginTop: 4 }}>Your CA compares both regimes and shows you which saves more tax.</div>
+            <div style={{ fontSize: 11.5, color: "#64748b", marginTop: 4 }}>Your Tax Agent compares both regimes and shows you which saves more tax.</div>
           </div>
 
           {/* 7. Refund bank + instructions */}
-          <div style={S.secTitle}>7. Refund bank account (optional) &amp; notes for your CA</div>
+          <div style={S.secTitle}>7. Refund bank account (optional) &amp; notes for your Tax Agent</div>
           <div style={S.grid}>
             <div>
               <label style={S.label}>Bank name</label>
@@ -370,7 +370,7 @@ export default function ItrInfoForm({ caseData, defaultPan = "", onSubmitted }) 
             </div>
           </div>
           <div style={{ marginTop: 14 }}>
-            <label style={S.label}>Anything else your CA should know?</label>
+            <label style={S.label}>Anything else your Tax Agent should know?</label>
             <textarea style={{ ...S.input, minHeight: 80 }} value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="Example: I sold a flat in January, or I have a second employer from October." />
           </div>
 
@@ -378,7 +378,7 @@ export default function ItrInfoForm({ caseData, defaultPan = "", onSubmitted }) 
           <label style={{ display: "flex", gap: 10, alignItems: "flex-start", marginTop: 18, fontSize: 12.5, color: "#334155", cursor: "pointer" }}>
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ marginTop: 3 }} />
             <span>
-              I authorise TIQTAX (Chartered Accountants) to fetch my AIS, TIS and Form 26AS from the Income Tax portal to prepare my return.
+              I authorise TIQTAX (Tax Agents) to fetch my AIS, TIS and Form 26AS from the Income Tax portal to prepare my return.
               I confirm the information above is correct to the best of my knowledge.
             </span>
           </label>
@@ -395,7 +395,7 @@ export default function ItrInfoForm({ caseData, defaultPan = "", onSubmitted }) 
               disabled={submitting}
               style={{ background: submitting ? "#94a3b8" : "#0A8E4B", color: "#fff", border: "none", padding: "12px 28px", borderRadius: 8, fontSize: 13.5, fontWeight: 700, cursor: submitting ? "not-allowed" : "pointer", boxShadow: "0 2px 8px rgba(10,142,75,0.25)" }}
             >
-              {submitting ? "Sending to your CA…" : "Submit to my CA →"}
+              {submitting ? "Sending to your Tax Agent…" : "Submit to my Tax Agent →"}
             </button>
           </div>
         </>

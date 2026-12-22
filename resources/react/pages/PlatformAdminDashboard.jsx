@@ -13,7 +13,7 @@ const COMPLIANCE_TYPES = [
   "Form 10B (Trust Audit)",
   "Form 29B (MAT Certificate)",
   "Form 15CA (Foreign Remittance)",
-  "Form 15CB (CA Certificate)",
+  "Form 15CB (Tax Agent Certificate)",
   "Capital Gains Statement",
   "Foreign Assets Schedule (FA)",
   "AIS / TIS Download",

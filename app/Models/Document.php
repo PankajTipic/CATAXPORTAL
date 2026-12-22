@@ -58,6 +58,7 @@ class Document extends Model
             'bank_statement' => 'Bank Interest Certificate',
             'pan_card' => 'PAN Card Copy',
             'itr_ack' => 'Past Year ITR Acknowledgement',
+            'invoice' => 'Tax Invoice (Filing Receipt)',
             'other' => 'Other Tax Document',
         ];
 

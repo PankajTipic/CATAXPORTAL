@@ -166,7 +166,7 @@ export default function TaxComputationDossier({
   <table class="header-table">
     <tr>
       <td>
-        <div class="firm-title">CA TAX MANAGEMENT PORTAL</div>
+        <div class="firm-title">TAX MANAGEMENT PORTAL</div>
         <div class="sub-title">COMPUTATION OF TOTAL INCOME &amp; TAX LIABILITY</div>
         <div style="font-size: 11px; color: #64748b;">Assessment Year: <strong>${assessmentYear}</strong> (Financial Year: 2025-26)</div>
       </td>
@@ -324,9 +324,9 @@ export default function TaxComputationDossier({
 
   <div class="footer-seal">
     <div style="font-size: 11px; color: #475569; width: 60%;">
-      <strong>CA Quality Gate Certification:</strong><br />
+      <strong>Tax Agent Quality Gate Certification:</strong><br />
       Certified that this computation sheet has been prepared after reconciling Form 16, AIS, and Form 26AS records in accordance with the provisions of the Income-tax Act, 1961 for AY ${assessmentYear}.<br /><br />
-      Prepared by: <strong>${taxSummary.prepared_by || "CA Tax Specialist"}</strong> on ${new Date().toLocaleDateString("en-IN")}
+      Prepared by: <strong>${taxSummary.prepared_by || "Tax Agent Specialist"}</strong> on ${new Date().toLocaleDateString("en-IN")}
     </div>
     <div class="seal-box">
       <strong>OFFICIAL SEAL &amp; SIGNATURE</strong><br /><br />
@@ -345,7 +345,7 @@ export default function TaxComputationDossier({
 
   /* ══════════ 3. SHARE LINK & WHATSAPP GENERATION ══════════ */
   const clientPortalUrl = `${window.location.origin}/agent/hire`;
-  const shareMessage = `Hello ${client.name || "Client"},\n\nYour Chartered Accountant has prepared your ITR calculation sheet for AY ${assessmentYear} (PAN: ${pan}).\n\n- Recommended Regime: ${(chosenRegime || 'new').toUpperCase()} Regime\n- Final Tax: ₹${finalTax.toLocaleString("en-IN")}\n- ${refundDue > 0 ? `Refund Due: ₹${refundDue.toLocaleString("en-IN")}` : `Balance Payable: ₹${taxPayable.toLocaleString("en-IN")}`}\n\nPlease click the link below to review and approve your return:\n${clientPortalUrl}\n\nThank you,\nTIQTAX`;
+  const shareMessage = `Hello ${client.name || "Client"},\n\nYour Tax Agent has prepared your ITR calculation sheet for AY ${assessmentYear} (PAN: ${pan}).\n\n- Recommended Regime: ${(chosenRegime || 'new').toUpperCase()} Regime\n- Final Tax: ₹${finalTax.toLocaleString("en-IN")}\n- ${refundDue > 0 ? `Refund Due: ₹${refundDue.toLocaleString("en-IN")}` : `Balance Payable: ₹${taxPayable.toLocaleString("en-IN")}`}\n\nPlease click the link below to review and approve your return:\n${clientPortalUrl}\n\nThank you,\nTIQTAX`;
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(clientPortalUrl);
@@ -657,10 +657,10 @@ export default function TaxComputationDossier({
             >
               <div>
                 <div style={{ fontWeight: "800", color: "#0f172a", fontSize: "13px" }}>
-                  🏛️ Chartered Accountant Quality Gate &amp; Compliance Seal
+                  🏛️ Tax Agent Quality Gate &amp; Compliance Seal
                 </div>
                 <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
-                  Computation sheet certified by <strong>{taxSummary.prepared_by || "Assigned CA Specialist"}</strong> for filing under Section 139(1).
+                  Computation sheet certified by <strong>{taxSummary.prepared_by || "Assigned Tax Agent"}</strong> for filing under Section 139(1).
                 </div>
               </div>
               <div

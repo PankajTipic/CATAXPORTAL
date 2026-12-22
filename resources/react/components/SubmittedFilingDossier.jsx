@@ -210,7 +210,7 @@ export default function SubmittedFilingDossier({
             marginBottom: "16px",
           }}
         >
-          <strong>💬 Notes provided for CA:</strong> "
+          <strong>💬 Notes provided for Tax Agent:</strong> "
           {details.instructions || filingInfo.instructions || caseData?.notes}"
         </div>
       )}

@@ -77,7 +77,7 @@ export default function Contact() {
 
       setSuccessMessage(
         response.data?.message ||
-          "Thank you! Your message has been received by our CA Support Team. A specialist will review and respond within 2 to 4 business hours."
+          "Thank you! Your message has been received by our Tax Agent Support Team. A specialist will review and respond within 2 to 4 business hours."
       );
 
       // Reset message field on success
@@ -114,12 +114,12 @@ export default function Contact() {
 
           <h1 className="contact-hero-title">
             Get in Touch with Our <br />
-            <span className="contact-gradient-text">Tax Experts &amp; CA Support</span>
+            <span className="contact-gradient-text">Tax Experts &amp; Agent Support</span>
           </h1>
 
           <p className="contact-hero-subtitle">
             Have a question regarding your ITR filing, AIS data reconciliation, refund status, or
-            need dedicated Chartered Accountant consultation? Our team is here to assist you.
+            need dedicated Tax Agent consultation? Our team is here to assist you.
           </p>
         </div>
       </section>
@@ -152,7 +152,7 @@ export default function Contact() {
                   <Phone size={22} color="#059669" />
                 </div>
                 <div>
-                  <div className="contact-card-title">Helpline &amp; CA Consultation</div>
+                  <div className="contact-card-title">Helpline &amp; Tax Agent Consultation</div>
                   <a href="tel:+919876543210" className="contact-card-main">
                     +91 98765 43210
                   </a>
@@ -208,7 +208,7 @@ export default function Contact() {
                     <CheckCircle2 size={15} color="#10B981" /> Strict Data Privacy — No Third-Party Sharing
                   </li>
                   <li>
-                    <CheckCircle2 size={15} color="#10B981" /> Verified ICAI Chartered Accountants
+                    <CheckCircle2 size={15} color="#10B981" /> Verified Tax Agents
                   </li>
                 </ul>
               </div>
@@ -311,8 +311,8 @@ export default function Contact() {
                     <option value="ITR Filing & E-Verification Support">
                       📄 ITR Filing &amp; E-Verification Support
                     </option>
-                    <option value="Chartered Accountant (CA) Consultation Query">
-                      🧑‍💼 Chartered Accountant (CA) Consultation Query
+                    <option value="Tax Agent Consultation Query">
+                      🧑‍💼 Tax Agent Consultation Query
                     </option>
                     <option value="Income Tax Notice / Section 143(1) Guidance">
                       🏛️ Income Tax Notice / Section 143(1) Guidance
@@ -389,10 +389,10 @@ export default function Contact() {
               </div>
 
               <div className="contact-faq-box">
-                <h4>Can I talk to my CA over phone or chat?</h4>
+                <h4>Can I talk to my Tax Agent over phone or chat?</h4>
                 <p>
-                  Yes! When you opt for our "Hire a CA" service, you get direct real-time in-app chat
-                  with your dedicated Chartered Accountant, and can request a scheduled phone call.
+                  Yes! When you opt for our "Hire a Tax Agent" service, you get direct real-time in-app chat
+                  with your dedicated Tax Agent, and can request a scheduled phone call.
                 </p>
               </div>
 

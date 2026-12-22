@@ -379,8 +379,8 @@ const FEATURES = [
     icon: UserCheck,
     badge: "Human Experts On Demand",
     badgeClass: "ai-layman-badge-orange",
-    title: "Real Chartered Accountants When You Want Help",
-    desc: "Never feel stranded. If you have stock trading, mutual funds, freelance income, or sold a house, a verified senior Chartered Accountant (FCA) is ready to review and file your return for you.",
+    title: "Real Tax Agents When You Want Help",
+    desc: "Never feel stranded. If you have stock trading, mutual funds, freelance income, or sold a house, a verified senior Tax Agent is ready to review and file your return for you.",
     wide: true,
     widget: "ca",
   },
@@ -426,10 +426,10 @@ const OPERATIONAL_SERVICES = [
   },
   {
     icon: ShieldCheck,
-    badge: "Chartered Accountants",
+    badge: "Tax Agents",
     title: "Professional Assistance for Complex Matters",
-    desc: "Direct access to practicing FCA Chartered Accountants for high-value portfolio review, foreign RSUs/ESOPs, business audit (Section 44AB), and department notice handling.",
-    features: ["1-on-1 CA consultation", "Foreign assets (Schedule FA)", "Notice defense representation"],
+    desc: "Direct access to practicing Tax Agents for high-value portfolio review, foreign RSUs/ESOPs, business audit (Section 44AB), and department notice handling.",
+    features: ["1-on-1 Tax Agent consultation", "Foreign assets (Schedule FA)", "Notice defense representation"],
   },
 ];
 
@@ -459,7 +459,7 @@ const PERSONAS = [
     points: ["DTAA relief", "Foreign tax credit (Form 67)", "Schedule FA reporting"],
   },
   {
-    id: "ca", group: "pro", icon: Landmark, label: "CA Firms",
+    id: "ca", group: "pro", icon: Landmark, label: "Tax Agent Firms",
     title: "A console for your practice",
     desc: "Manage client pipelines, bulk filings, staff assignments and notice responses from one workspace.",
     points: ["Client pipelines", "Multi-staff assignment", "Notice response library"],
@@ -473,7 +473,7 @@ const FILTERS = [
   { id: "investor", label: "Traders" },
   { id: "business", label: "Freelancers" },
   { id: "global", label: "NRIs" },
-  { id: "pro", label: "CA Firms" },
+  { id: "pro", label: "Tax Agent Firms" },
 ];
 
 const FAQS = [
@@ -583,7 +583,7 @@ export default function Home() {
               className="ai-hero-sub"
             >
               Your AIS, Form 26AS and Form 16 are pulled and reconciled automatically. Review in minutes,
-              or let a certified Chartered Accountant handle the whole return.
+              or let a certified Tax Agent handle the whole return.
             </motion.p>
 
             <motion.form
@@ -614,10 +614,10 @@ export default function Home() {
               className="ai-hero-actions"
             >
               <button type="button" className="ai-link" onClick={() => navigate("/agent/hire")}>
-                Hire a Chartered Accountant <ArrowRight size={14} />
+                Hire a Tax Agent <ArrowRight size={14} />
               </button>
               <button type="button" className="ai-link ai-link-muted" onClick={() => navigate("/ca-login")}>
-                CA firm console
+                Tax Agent console
               </button>
             </motion.div>
 
@@ -739,7 +739,7 @@ export default function Home() {
                 <li style={{ display: "flex", gap: "8px" }}>✓ Plain English questions anyone can answer — zero jargon</li>
                 <li style={{ display: "flex", gap: "8px" }}>✓ Drag &amp; drop Form 16 — auto-filled in 3 seconds with 0 typos</li>
                 <li style={{ display: "flex", gap: "8px" }}>✓ Automatic maximum refund comparison saves you thousands</li>
-                <li style={{ display: "flex", gap: "8px" }}>✓ Real Chartered Accountants ready to help + 100% Notice Shield</li>
+                <li style={{ display: "flex", gap: "8px" }}>✓ Real Tax Agents ready to help + 100% Notice Shield</li>
               </ul>
             </div>
           </Reveal>
@@ -820,12 +820,12 @@ export default function Home() {
                       <div className="ai-layman-preview-box" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                         <img
                           src="/tiqtax_ca_pair.jpg"
-                          alt="CA Partner"
+                          alt="Tax Agent Partner"
                           style={{ width: "42px", height: "42px", borderRadius: "10px", objectFit: "cover" }}
                         />
                         <div style={{ flexGrow: 1 }}>
                           <div style={{ fontSize: "13px", fontWeight: "800", color: "#0E1B2E" }}>
-                            CA Nikhil Sharma (FCA)
+                            Tax Agent Nikhil Sharma
                           </div>
                           <div style={{ fontSize: "11.5px", color: "#059669", fontWeight: "600" }}>
                             "I found ₹14,000 extra deductions for you!"
@@ -844,7 +844,7 @@ export default function Home() {
                             cursor: "pointer",
                           }}
                         >
-                          Talk to CA →
+                          Talk to Tax Agent →
                         </button>
                       </div>
                     )}
@@ -980,23 +980,23 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ═══════════════════════════ CA HIRE (dark, aurora) ═══════════════════════════ */}
+      {/* ═══════════════════════════ TAX AGENT HIRE (dark, aurora) ═══════════════════════════ */}
       <section className="ai-dark">
         <div className="ai-aurora" aria-hidden="true" />
         <div className="ai-container ai-split">
           <Reveal>
             <span className="ai-eyebrow ai-eyebrow-dark">Expert support</span>
-            <h2 className="ai-h2 ai-light">Prefer a Chartered Accountant? We file it for you.</h2>
+            <h2 className="ai-h2 ai-light">Prefer a Tax Agent? We file it for you.</h2>
             <p className="ai-lead ai-light-muted ai-left">
-              A senior CA reviews your documents, prepares the computation, shares it for your approval and
+              A senior Tax Agent reviews your documents, prepares the computation, shares it for your approval and
               files the return with the Income Tax Department.
             </p>
             <div className="ai-hero-actions">
               <Magnetic className="ai-btn ai-btn-primary" onClick={() => navigate("/agent/hire")}>
-                Hire a CA <ArrowRight size={16} />
+                Hire a Tax Agent <ArrowRight size={16} />
               </Magnetic>
               <button type="button" className="ai-btn ai-btn-glass" onClick={() => navigate("/ca-login")}>
-                CA firm login
+                Tax Agent login
               </button>
             </div>
           </Reveal>
@@ -1004,23 +1004,23 @@ export default function Home() {
           <Reveal delay={0.15}>
             <div className="ai-conic ai-conic-dark">
               <div className="ai-conic-inner ai-ca-card">
-                {/* Fresh Photo of Certified Indian Chartered Accountants */}
+                {/* Fresh Photo of Certified Indian Tax Agents */}
                 <div className="ai-ca-photo-wrap">
                   <img
                     src="/ca_expert_consultation_fresh.jpg"
-                    alt="ICAI Chartered Accountants Reviewing Tax Return"
+                    alt="Certified Tax Agents Reviewing Tax Return"
                     className="ai-ca-photo"
                   />
                   <div className="ai-ca-photo-badge">
                     <ShieldCheck size={14} color="#10B981" />
-                    <span>ICAI Verified Tax Partners</span>
+                    <span>Verified Tax Partners</span>
                   </div>
                 </div>
 
                 <div className="ai-ca-head">
-                  <div className="ai-avatar">CA</div>
+                  <div className="ai-avatar">TA</div>
                   <div>
-                    <h5 className="ai-ca-name">Senior CA Tax Review</h5>
+                    <h5 className="ai-ca-name">Senior Tax Agent Review</h5>
                     <h6 className="ai-ca-meta">Specialist in Salary, Capital Gains &amp; Audit</h6>
                   </div>
                 </div>
@@ -1136,7 +1136,7 @@ export default function Home() {
                   Start free filing <ArrowRight size={16} />
                 </Magnetic>
                 <button type="button" className="ai-btn ai-btn-glass" onClick={() => navigate("/agent/hire")}>
-                  Hire a CA
+                  Hire a Tax Agent
                 </button>
               </div>
             </div>

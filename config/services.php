@@ -35,11 +35,12 @@ return [
         ],
     ],
 
-      'ais' => [
-        // 'mock' for demo/dev, 'real' once ERI partner contract + credentials are ready
-        'provider' => env('AIS_PROVIDER', 'mock'),
-        'base_url' => env('AIS_API_BASE_URL'),
+    'ais' => [
+        // 'mock' for demo/dev, 'real' / 'finhub' for Finhub AIS API
+        'provider' => env('AIS_PROVIDER', 'finhub'),
+        'base_url' => env('AIS_API_BASE_URL', 'https://api-tejas-stage.finhub.habilelabs.io/v1'),
         'api_key' => env('AIS_API_KEY'),
+        'api_secret' => env('AIS_API_SECRET'),
         'client_id' => env('AIS_CLIENT_ID'),
     ],
 

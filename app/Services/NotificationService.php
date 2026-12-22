@@ -194,8 +194,8 @@ class NotificationService
                     'type' => 'action_required',
                     'category' => 'missing_doc',
                     'track' => 'hire_ca',
-                    'title' => "Action Required: Upload Documents for CA",
-                    'message' => "Your assigned CA has requested {$pendingDocs->count()} pending document(s): {$docNames}. Please upload them to avoid delays in filing.",
+                    'title' => "Action Required: Upload Documents for Tax Agent",
+                    'message' => "Your assigned Tax Agent has requested {$pendingDocs->count()} pending document(s): {$docNames}. Please upload them to avoid delays in filing.",
                     'action_url' => '/agent/hire',
                     'action_label' => 'Upload Documents',
                     'priority' => 'urgent',
@@ -210,7 +210,7 @@ class NotificationService
 
             // B. CA has prepared return, waiting for Client Review & Consent
             if (in_array($req->pipeline_status, ['review', 'prepared', 'pending_approval']) && !$req->customer_approved) {
-                $caName = $req->assignedEmployee?->name ?? 'Your Assigned CA';
+                $caName = $req->assignedEmployee?->name ?? 'Your Assigned Tax Agent';
                 $generated[] = $this->notify($user, [
                     'type' => 'action_required',
                     'category' => 'review_approval',

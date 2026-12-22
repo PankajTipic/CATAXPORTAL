@@ -6,8 +6,8 @@ class AISProviderFactory
 {
     public static function make(): AISProviderInterface
     {
-        return match (config('services.ais.provider', 'mock')) {
-            'real' => new RealAISProvider(),
+        return match (config('services.ais.provider', 'finhub')) {
+            'real', 'finhub' => new RealAISProvider(),
             default => new MockAISProvider(),
         };
     }

@@ -279,24 +279,79 @@ export function parseForm16Text(rawText) {
     taxDeposited: quarters.reduce((acc, q) => acc + q.taxDeposited, 0),
   } : null);
 
-  // Part B: 1. Gross Salary (Sec 17)
+  // Employer Address (Part A block between Employer/Specified Bank and CIT/PAN/Email)
+  let employerAddress = null;
+  const empBlockMatch = t.match(/Name\s+and\s+address\s+of\s+the\s+Employer[^\n\r]*[\r\n]+([\s\S]{10,400}?)(?=\r?\n\s*(?:PAN\s+of|CIT\s*\(TDS\)|Name\s+and\s+address\s+of\s+the\s+Employee|[A-Z0-9._%+-]+@))/i);
+  if (empBlockMatch) {
+    const empLines = empBlockMatch[1]
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !/^\+?\(\d+\)/.test(l));
+    const fullEmpText = empLines.join(", ");
+    const pinMatch = fullEmpText.match(/\b(\d{6})\b/);
+    const pinCode = pinMatch ? Number(pinMatch[1]) : 0;
+    const cityMatch = fullEmpText.match(/([A-Za-z\s]+?)\s*-\s*\d{6}/);
+    const city = cityMatch ? cityMatch[1].trim().split(",").pop().trim().toUpperCase() : "";
+    const statePin2 = String(pinCode || "").slice(0, 2);
+    let stateCode = "";
+    if (/karnataka|bangalore|bengaluru/i.test(fullEmpText) || /^(56|57|58|59)/.test(statePin2)) stateCode = "15";
+    else if (/maharashtra|mumbai|pune|kolhapur/i.test(fullEmpText) || /^(40|41|42|43|44)/.test(statePin2)) stateCode = "19";
+    else if (/bihar|patna/i.test(fullEmpText) || /^(80|81|82|83|84|85)/.test(statePin2)) stateCode = "05";
+    else if (/delhi/i.test(fullEmpText) || /^11/.test(statePin2)) stateCode = "09";
+    employerAddress = {
+      AddrDetail: empLines.slice(1).join(", ").replace(/,\s*[A-Za-z\s]+-\s*\d{6}.*$/i, "").trim() || fullEmpText,
+      CityOrTownOrDistrict: city,
+      StateCode: stateCode,
+      PinCode: pinCode,
+    };
+  }
+
+  // Part B: 1. Gross Salary (Sec 17) — match end-of-line rupee figures, avoiding "12BA"
   const salary17_1 = extractAmount(t,
-    /(?:sec|section)\s*17\s*\(1\)[\s\S]*?([\d,]+)/i
+    /section\s*17\s*\(1\)[^\n\r]*?([\d,]+\.\d{2})/i,
+    /(?:sec|section)\s*17\s*\(1\)[^\n\r\d]*([\d,]{3,})/i
   );
   const perquisites17_2 = extractAmount(t,
-    /(?:sec|section)\s*17\s*\(2\)[\s\S]*?([\d,]+)/i
+    /section\s*17\s*\(2\)[^\n\r]*?([\d,]+\.\d{2})/i,
+    /Total\s+Value\s+of\s+Perquisites\s+([\d,]+\.\d{2})/i,
+    /(?:sec|section)\s*17\s*\(2\)(?:\s*\([^)]*\))?[^\n\r\d]*([\d,]+)/i
   );
   const profits17_3 = extractAmount(t,
-    /(?:sec|section)\s*17\s*\(3\)[\s\S]*?([\d,]+)/i
+    /section\s*17\s*\(3\)[^\n\r]*?([\d,]+\.\d{2})/i,
+    /(?:sec|section)\s*17\s*\(3\)(?:\s*\([^)]*\))?[^\n\r\d]*([\d,]+)/i
   );
   const grossSalary = extractAmount(t,
     /1\.\s*Gross\s+Salary[\s\S]*?\(d\)\s*Total[:\s]*([\d,]+)/i,
     /Gross\s+Salary[:\s]+(?:Rs\.?|INR)?\s*([\d,]+)/i
   ) || ((salary17_1 || 0) + (perquisites17_2 || 0) + (profits17_3 || 0));
 
-  // Part B: 2. Allowances Exempt u/s 10
+  // Form 16 Annexure (Sec 17(1) breakup) & Form 12BA (Perquisites breakup)
+  const salaryBreakup = [];
+  const ann17Match = t.match(/Salary\s+as\s+per\s+provisions\s+contained\s+in\s+Sec(?:tion)?\s*17\s*\(1\)[\r\n]+([\s\S]*?)(?=\r?\n\s*Total\b)/i);
+  if (ann17Match) {
+    ann17Match[1].split(/\r?\n/).forEach((line) => {
+      const m = line.trim().match(/^([A-Za-z][A-Za-z0-9\s/().&-]{1,50}?)\s+([\d,]+(?:\.\d{2})?)$/);
+      if (m) {
+        const amt = Math.round(parseFloat(m[2].replace(/,/g, "")) || 0);
+        if (amt > 0) salaryBreakup.push({ label: m[1].trim(), amount: amt });
+      }
+    });
+  }
+  const perquisitesBreakup = [];
+  const baMatch = t.match(/Valuation\s+of\s+Perquisites[\s\S]*?([\s\S]*?)(?=21\s+Total\s+Value\s+of\s+Perquisites)/i);
+  if (baMatch) {
+    baMatch[1].split(/\r?\n/).forEach((line) => {
+      const m = line.trim().match(/^\d+\s+([A-Za-z][A-Za-z0-9\s,/().&-]{2,60}?)\s+([\d,]+\.\d{2})\s+[\d,]+\.\d{2}\s+([\d,]+\.\d{2})$/);
+      if (m) {
+        const amt = Math.round(parseFloat(m[3].replace(/,/g, "")) || 0);
+        if (amt > 0) perquisitesBreakup.push({ label: m[1].trim(), amount: amt });
+      }
+    });
+  }
+
+  // Part B: 2. Allowances Exempt u/s 10 (avoid matching taxable HRA on Annexure page)
   const hraExemption = extractAmount(t,
-    /House\s+Rent\s+Allowance[^\n\r\d]*([\d,]+)/i,
+    /House\s+rent\s+allowance\s+under\s+section\s+10\s*\(13A\)[^\n\r\d]*([\d,]+)/i,
     /10\s*\(13A\)[:\s]+(?:Rs\.?|INR)?\s*([\d,]+)/i
   );
   const ltaExemption = extractAmount(t,
@@ -410,13 +465,15 @@ export function parseForm16Text(rawText) {
     documentType: 'FORM_16',
     certificateNo, lastUpdatedOn, applicableItr, assessmentYear,
     periodFrom, periodTo, citTds,
-    employerName, employerTan, employerPan,
+    employerName, employerTan, employerPan, employerAddress,
     employeeName, employeePan, employeeRefNo,
     quarters, quarterlyTotal,
     signatoryName, signatoryDesignation,
     salary17_1: salary17_1 ?? (grossSalary || null),
     perquisites17_2: perquisites17_2 ?? 0,
     profits17_3: profits17_3 ?? 0,
+    salaryBreakup,
+    perquisitesBreakup,
     grossSalary,
     hraExemption, ltaExemption, totalSec10,
     standardDeduction, entertainmentAllowance, professionalTax, totalSec16,

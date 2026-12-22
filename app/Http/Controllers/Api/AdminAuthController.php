@@ -33,7 +33,7 @@ class AdminAuthController extends Controller
         if ($user->role !== 'admin' && $user->role !== 'employee') {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Access denied. Only CA Firm Admins & Employees can log in to this portal.',
+                'message' => 'Access denied. Only Tax Agent Admins & Employees can log in to this portal.',
             ], 403);
         }
 

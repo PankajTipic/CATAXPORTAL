@@ -19,6 +19,8 @@ import DocumentVaultModal from "../components/DocumentVaultModal";
 import PastItrHistoryModal from "../components/PastItrHistoryModal";
 import UrgentReminderBanner from "../components/UrgentReminderBanner";
 import RemindersSummaryCard from "../components/RemindersSummaryCard";
+import TaxInvoiceModal from "../components/TaxInvoiceModal";
+import UserGuidelinesModal from "../components/UserGuidelinesModal";
 import logo from "../../../public/LOGO1.png";
 
 export default function HireAgent() {
@@ -32,6 +34,7 @@ export default function HireAgent() {
   const [showDossierModal, setShowDossierModal] = useState(false);
   const [showChatModal, setShowChatModal] = useState(false);
   const [showContactModal, setShowContactModal] = useState(false);
+  const [showInvoiceModal, setShowInvoiceModal] = useState(false);
 
   // ClearTax style interactive dropdown states
   const [showFilingForDropdown, setShowFilingForDropdown] = useState(false);
@@ -86,7 +89,7 @@ export default function HireAgent() {
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponError, setCouponError] = useState("");
   const [availableCoupons, setAvailableCoupons] = useState([
-    { code: "CAPRO500", discount_type: "flat", discount_value: 500, description: "Flat ₹500 off on CA Assisted Filing" },
+    { code: "CAPRO500", discount_type: "flat", discount_value: 500, description: "Flat ₹500 off on Agent Assisted Filing" },
     { code: "SAVE20", discount_type: "percentage", discount_value: 20, description: "20% off on all ITR plans" },
   ]);
 
@@ -119,7 +122,7 @@ export default function HireAgent() {
         code: "CAPRO500",
         discount_type: "flat",
         discount_value: 500,
-        description: "Flat ₹500 off on CA Assisted Filing",
+        description: "Flat ₹500 off on Agent Assisted Filing",
       },
       SAVE20: {
         code: "SAVE20",
@@ -229,6 +232,7 @@ export default function HireAgent() {
 
   // ── Document Vault Integration ──
   const [showVaultModal, setShowVaultModal] = useState(false);
+  const [showGuidelinesModal, setShowGuidelinesModal] = useState(false);
   const [vaultSelectTarget, setVaultSelectTarget] = useState(null);
   const [selectedVaultDocs, setSelectedVaultDocs] = useState([]);
 
@@ -353,9 +357,9 @@ export default function HireAgent() {
     approvedAt: null,
   };
   const currentPayment = (currentCase && payments[currentCase.id]) || {
-    paid: false,
-    paidAt: null,
-    paymentId: null,
+    paid: currentCase?.payment_status === "paid" || !!currentCase?.paid_at || false,
+    paidAt: currentCase?.paid_at || null,
+    paymentId: currentCase?.payment_id || null,
   };
   const currentEVerif = (currentCase && eVerifications[currentCase.id]) || {
     step: "awaiting_otp",
@@ -410,7 +414,7 @@ export default function HireAgent() {
   const taxSavings = Number(prep.taxSavings ?? 0);
   const recommendationReason =
     currentCase?.ca_recommendation_reason ||
-    (hasPreparedComputation ? "CA recommendation based on your prepared computation." : "");
+    (hasPreparedComputation ? "Tax Agent recommendation based on your prepared computation." : "");
 
   // ── Approval Handler ──
   const handleApproveComputation = () => {
@@ -443,7 +447,7 @@ export default function HireAgent() {
 
   const handleCaAssistedPayNow = async () => {
     if (!currentApproval.approved) {
-      alert("Please review and approve the CA computation summary before proceeding to payment.");
+      alert("Please review and approve the Tax Agent computation summary before proceeding to payment.");
       return;
     }
 
@@ -521,6 +525,7 @@ export default function HireAgent() {
             }));
             fetchMyRequests();
             setCaPaymentProcessing(false);
+            setShowInvoiceModal(true);
           },
         };
         const rzp = new window.Razorpay(options);
@@ -546,6 +551,7 @@ export default function HireAgent() {
           }));
           fetchMyRequests();
           setCaPaymentProcessing(false);
+          setShowInvoiceModal(true);
         }, 600);
       }
     } catch (e) {
@@ -605,7 +611,7 @@ export default function HireAgent() {
     e.preventDefault();
     if (!currentCase?.id) return;
     if (!changeNotes.trim()) {
-      alert("Please enter the specific revisions or questions you would like your CA to address.");
+      alert("Please enter the specific revisions or questions you would like your Tax Agent to address.");
       return;
     }
     setRequestingChanges(true);
@@ -613,7 +619,7 @@ export default function HireAgent() {
       const { data } = await api.post(`/agent-requests/${currentCase.id}/request-changes`, {
         notes: changeNotes,
       });
-      alert(data.message || "Changes requested! Your assigned CA has been notified.");
+      alert(data.message || "Changes requested! Your assigned Tax Agent has been notified.");
       setShowRequestChangesModal(false);
       setChangeNotes("");
       fetchMyRequests();
@@ -678,7 +684,7 @@ export default function HireAgent() {
 
       setFeedback({
         type: "success",
-        message: "Your new CA filing case has been opened! Complete the onboarding checklist below.",
+        message: "Your new Tax Agent filing case has been opened! Complete the onboarding checklist below.",
       });
       setActiveTab("case_view");
       setNotes("");
@@ -899,6 +905,29 @@ export default function HireAgent() {
                 )}
               </button>
 
+              {/* User Guidelines & Checklist */}
+              <button
+                onClick={() => setShowGuidelinesModal(true)}
+                style={{
+                  background: "linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(139, 92, 246, 0.08) 100%)",
+                  border: "1.5px solid rgba(99, 102, 241, 0.25)",
+                  color: "#4F46E5",
+                  padding: "6px 14px",
+                  borderRadius: "20px",
+                  fontSize: "12px",
+                  fontWeight: "800",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "5px",
+                  transition: "all 0.15s ease",
+                }}
+              >
+                <span style={{ fontSize: "14px" }}>📖</span>
+                <span className="d-none d-sm-inline">User Guidelines</span>
+                <span className="d-inline d-sm-none">Guide</span>
+              </button>
+
               {/* Notification & Reminder Center */}
               <NotificationCenter />
 
@@ -1060,7 +1089,7 @@ export default function HireAgent() {
                   }}
                 >
                   <span style={{ fontSize: "15px" }}>✨</span>
-                  <span>+ Book New CA Filing</span>
+                  <span>+ Book New Tax Agent Filing</span>
                 </button>
 
                 {/* Cases List with smooth increment scroll */}
@@ -1083,7 +1112,7 @@ export default function HireAgent() {
                     <div style={{ textAlign: "center", padding: "24px 12px", background: "#f8fafc", borderRadius: "10px", border: "1px dashed #cbd5e1" }}>
                       <div style={{ fontSize: "24px", marginBottom: "4px" }}>📭</div>
                       <div style={{ fontSize: "12.5px", fontWeight: "700", color: "#252525" }}>No filing cases yet</div>
-                      <div style={{ fontSize: "11px", color: "#94a3b8", marginTop: "2px" }}>Click above to hire a CA specialist</div>
+                      <div style={{ fontSize: "11px", color: "#94a3b8", marginTop: "2px" }}>Click above to hire a Tax Agent</div>
                     </div>
                   ) : (
                     allCases.map((c) => {
@@ -1094,7 +1123,7 @@ export default function HireAgent() {
                       let badgeColor = "#b45309";
                       let badgeBg = "#fffbeb";
                       let badgeBorder = "rgba(252, 178, 31, 0.4)";
-                      let statusText = c.status || "Pending CA";
+                      let statusText = c.status || "Pending Agent";
 
                       if (isVerified) {
                         badgeColor = "#0A8E4B";
@@ -1110,7 +1139,7 @@ export default function HireAgent() {
                         badgeColor = "#c2410c";
                         badgeBg = "#fff7ed";
                         badgeBorder = "rgba(248, 120, 38, 0.35)";
-                        statusText = "CA Reviewing";
+                        statusText = "Agent Reviewing";
                       }
 
                       return (
@@ -1161,7 +1190,7 @@ export default function HireAgent() {
                           </div>
 
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "6px", fontSize: "10.5px", color: "#94a3b8" }}>
-                            <span>👨‍💼 {c.assigned_employee?.name?.split(" ")[0] || "CA Assigned"}</span>
+                            <span>👨‍💼 {c.assigned_employee?.name?.split(" ")[0] || "Agent Assigned"}</span>
                             <span>{c.created_at ? new Date(c.created_at).toLocaleDateString("en-IN", { month: "short", day: "numeric" }) : "Active"}</span>
                           </div>
                         </div>
@@ -1197,7 +1226,7 @@ export default function HireAgent() {
                     CA-Supervised e-Filing Track (AY {assessmentYear})
                   </div>
                   <div style={{ fontSize: "12px", color: "#475569" }}>
-                    Your return is prepared, verified, and certified by an ICAI Chartered Accountant specialist.
+                    Your return is prepared, verified, and certified by a Tax Agent specialist.
                   </div>
                 </div>
               </div>
@@ -1210,7 +1239,7 @@ export default function HireAgent() {
               loadingRequests ? (
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "320px", gap: "12px", background: "#ffffff", borderRadius: "16px", padding: "32px", border: "1px solid #e2e8f0" }}>
                   <CSpinner color="success" />
-                  <span style={{ color: "#64748b", fontWeight: "600" }}>Loading your CA filing cases…</span>
+                  <span style={{ color: "#64748b", fontWeight: "600" }}>Loading your Tax Agent filing cases…</span>
                 </div>
               ) : !currentCase ? (
                 <div
@@ -1228,7 +1257,7 @@ export default function HireAgent() {
                     No filing cases yet
                   </h2>
                   <p style={{ color: "#64748b", fontSize: "14px", marginBottom: "24px", maxWidth: "420px", marginLeft: "auto", marginRight: "auto" }}>
-                    Hire an ICAI Chartered Accountant to prepare, optimize, and file your taxes with 100% compliance.
+                    Hire a Tax Agent to prepare, optimize, and file your taxes with 100% compliance.
                   </p>
                   <button
                     onClick={() => setActiveTab("new_request")}
@@ -1269,7 +1298,7 @@ export default function HireAgent() {
                           AY {currentCase.assessment_year || "2026-27"} — {currentCase.service_type === "business_profession" ? "Business & Profession" : "Full Filing"}
                         </h2>
                         <div style={{ fontSize: "12.5px", color: "#64748b" }}>
-                          Assigned Specialist: <strong style={{ color: "#252525" }}>{assignedEmployee?.name || "CA Rahul Sharma, FCA"}</strong>
+                          Assigned Specialist: <strong style={{ color: "#252525" }}>{assignedEmployee?.name || "Rahul Sharma"}</strong>
                         </div>
                       </div>
 
@@ -1305,7 +1334,7 @@ export default function HireAgent() {
                       }}>
                         {[
                           { l: "1. Request Sent", d: "Submitted", done: true },
-                          { l: "2. CA Assigned", d: assignedEmployee?.name || "Assigned", done: !!currentCase.assigned_employee },
+                          { l: "2. Agent Assigned", d: assignedEmployee?.name || "Assigned", done: !!currentCase.assigned_employee },
                           { l: "3. Computation", d: currentApproval.approved ? "Approved" : "Prepared", done: hasPreparedComputation },
                           { l: "4. Payment", d: currentPayment.paid ? "Paid" : "Pending", done: currentPayment.paid },
                           { l: "5. e-Verified", d: currentEVerif.step === "verified" ? "Verified" : "Final Stage", done: currentEVerif.step === "verified" },
@@ -1353,7 +1382,7 @@ export default function HireAgent() {
                         ⏳ Waiting for your CA to accept this request
                       </div>
                       <div style={{ fontSize: "13px", color: "#78350f", lineHeight: "1.5" }}>
-                        Your request has been routed to our ICAI Chartered Accountant panel. As soon as a CA accepts, you can upload additional Form 16 / bank statements directly here.
+                        Your request has been routed to our Tax Agent panel. As soon as an agent accepts, you can upload additional Form 16 / bank statements directly here.
                       </div>
                     </div>
                   ) : hasSubmittedFilingInfo ? (
@@ -1487,7 +1516,7 @@ export default function HireAgent() {
                         <div style={{ background: "#fffbeb", border: "1px solid rgba(252, 178, 31, 0.4)", borderRadius: "10px", padding: "12px 16px", display: "flex", alignItems: "center", gap: "10px", marginBottom: "20px" }}>
                           <span style={{ fontSize: "18px" }}>⚠️</span>
                           <div style={{ fontSize: "12.5px", color: "#b45309" }}>
-                            <strong>Customer Approval Required:</strong> Please review the income &amp; deductions prepared by your CA. Approve below to release your return.
+                            <strong>Customer Approval Required:</strong> Please review the income &amp; deductions prepared by your Tax Agent. Approve below to release your return.
                           </div>
                         </div>
                       )}
@@ -1531,7 +1560,7 @@ export default function HireAgent() {
                           Selected Regime: {chosenRegime === "new" ? "New Tax Regime (Section 115BAC)" : "Old Tax Regime"}
                         </div>
                         <div style={{ fontSize: "12.5px", color: "#475569" }}>
-                          <strong>CA Rationale:</strong> {recommendationReason}
+                          <strong>Tax Agent Rationale:</strong> {recommendationReason}
                         </div>
                       </div>
 
@@ -1781,7 +1810,7 @@ export default function HireAgent() {
                       {/* Fee Breakdown */}
                       <div style={{ background: "#f8fafc", borderRadius: "12px", padding: "16px", marginBottom: "18px" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", color: "#475569", marginBottom: "8px" }}>
-                          <span>CA Assisted Filing Base Fee</span>
+                          <span>Agent Assisted Filing Base Fee</span>
                           <strong>₹{CA_FILING_FEE.toFixed(2)}</strong>
                         </div>
                         {appliedCoupon && (
@@ -1835,7 +1864,27 @@ export default function HireAgent() {
                           <div style={{ background: "#f0fbf5", border: "1px solid #a3e6be", borderRadius: "10px", padding: "12px 16px", color: "#0A8E4B", fontWeight: "700", fontSize: "13.5px", marginBottom: "14px" }}>
                             ✔ Payment Completed! Ref: {currentPayment.paymentId || "RZP_SUCCESS"}. Deliverables unlocked.
                           </div>
-                          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+                            <button
+                              onClick={() => setShowInvoiceModal(true)}
+                              style={{
+                                background: "#0A8E4B",
+                                color: "#ffffff",
+                                border: "none",
+                                padding: "9px 18px",
+                                borderRadius: "8px",
+                                fontWeight: "800",
+                                fontSize: "13px",
+                                cursor: "pointer",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "6px",
+                                boxShadow: "0 2px 6px rgba(10, 142, 75, 0.25)",
+                              }}
+                            >
+                              <span>⬇️</span>
+                              <span>Download Invoice</span>
+                            </button>
                             <button
                               onClick={handleDownloadPreparedFile}
                               style={{ background: "#fbf2fc", border: "1.5px solid #f0d4f7", color: "#A020C0", padding: "9px 18px", borderRadius: "8px", fontWeight: "700", fontSize: "13px", cursor: "pointer" }}
@@ -1844,7 +1893,7 @@ export default function HireAgent() {
                             </button>
                             <button
                               onClick={() => setShowDossierModal(true)}
-                              style={{ background: "#0A8E4B", color: "#ffffff", border: "none", padding: "9px 18px", borderRadius: "8px", fontWeight: "700", fontSize: "13px", cursor: "pointer" }}
+                              style={{ background: "#1E293B", color: "#ffffff", border: "none", padding: "9px 18px", borderRadius: "8px", fontWeight: "700", fontSize: "13px", cursor: "pointer" }}
                             >
                               ⬇ Download ITR JSON
                             </button>
@@ -1937,7 +1986,7 @@ export default function HireAgent() {
                     Book an Expert CA for Tax Filing
                   </h2>
                   <p style={{ color: "#64748b", fontSize: "13.5px", margin: "4px 0 0" }}>
-                    Get matched with a dedicated ICAI Chartered Accountant to maximize your refunds and guarantee 100% compliance.
+                    Get matched with a dedicated Tax Agent to maximize your refunds and guarantee 100% compliance.
                   </p>
                 </div>
 
@@ -2128,7 +2177,7 @@ export default function HireAgent() {
                           boxShadow: "0 2px 8px rgba(248, 120, 38, 0.25)",
                         }}
                       >
-                        {submitting ? "Booking CA Specialist..." : "✨ Submit Case & Match with CA →"}
+                        {submitting ? "Booking Tax Agent..." : "✨ Submit Case & Match with Tax Agent →"}
                       </button>
                     </CCol>
                   </CRow>
@@ -2183,14 +2232,14 @@ export default function HireAgent() {
                     fontSize: "16px",
                     border: "1.5px solid #A9CD53",
                   }}>
-                    {assignedEmployee?.name ? assignedEmployee.name.charAt(0) : "CA"}
+                    {assignedEmployee?.name ? assignedEmployee.name.charAt(0) : "TA"}
                   </div>
                   <div>
                     <div style={{ fontWeight: "900", fontSize: "14px", color: "#252525" }}>
                       {assignedEmployee?.name || "CA Rahul Sharma, FCA"}
                     </div>
                     <div style={{ fontSize: "11px", color: "#64748b" }}>
-                      {assignedEmployee?.designation || "Senior Tax Associate, ICAI No. 214563"}
+                      {assignedEmployee?.designation || "Senior Tax Associate"}
                     </div>
                   </div>
                 </div>
@@ -2220,7 +2269,7 @@ export default function HireAgent() {
                     transition: "all 0.15s ease",
                   }}
                 >
-                  <span>💬</span> Chat with Assigned CA
+                  <span>💬</span> Chat with Assigned Tax Agent
                 </button>
               </div>
 
@@ -2273,7 +2322,7 @@ export default function HireAgent() {
 
                 {taxSavings > 0 && (
                   <div style={{ background: "#f0fbf5", border: "1px solid #a3e6be", borderRadius: "8px", padding: "6px 10px", marginBottom: "10px", display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", color: "#0A8E4B", fontWeight: "700" }}>
-                    <span>💡</span> Saved ₹{taxSavings.toLocaleString('en-IN')} via CA Regime Optimization
+                    <span>💡</span> Saved ₹{taxSavings.toLocaleString('en-IN')} via Tax Agent Regime Optimization
                   </div>
                 )}
 
@@ -2362,7 +2411,7 @@ export default function HireAgent() {
                       <div style={{ fontWeight: "800", fontSize: "13px", color: "#252525" }}>
                         Customer Support <span style={{ color: "#0A8E4B", fontSize: "13px" }}>›</span>
                       </div>
-                      <div style={{ fontSize: "11px", color: "#64748b" }}>AI &amp; CA Escalation Help</div>
+                      <div style={{ fontSize: "11px", color: "#64748b" }}>AI &amp; Tax Agent Escalation Help</div>
                     </div>
                   </div>
                   <span style={{ fontSize: "10.5px", fontWeight: "700", color: "#0A8E4B", background: "#f0fbf5", padding: "2px 6px", borderRadius: "6px", border: "1px solid #a3e6be" }}>
@@ -2402,7 +2451,7 @@ export default function HireAgent() {
           }}
         >
           <span>💬</span>
-          <span>Chat with CA</span>
+          <span>Chat with Tax Agent</span>
           <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#A9CD53" }} />
         </button>
       )}
@@ -2438,7 +2487,7 @@ export default function HireAgent() {
               requestId={currentCase?.id || 1}
               isAgentOrAdmin={false}
               currentUserName={user.name || "Pankaj Taxpayer"}
-              caName={assignedEmployee?.name || "Your CA"}
+              caName={assignedEmployee?.name || "Your Tax Agent"}
               caseInfo={`Case #${currentCase?.id || 1} · AY ${currentCase?.assessment_year || "2026-27"} · ${currentCase?.service_type === "business_profession" ? "Business & profession" : "Full filing"}`}
               onClose={() => setShowChatModal(false)}
             />
@@ -2577,6 +2626,22 @@ export default function HireAgent() {
             setShowVaultModal(false);
           }
         }}
+      />
+
+      {/* Official GST Tax Invoice Modal */}
+      <TaxInvoiceModal
+        visible={showInvoiceModal}
+        onClose={() => setShowInvoiceModal(false)}
+        paymentId={currentPayment?.paymentId || currentCase?.payment_id}
+        agentRequestId={currentCase?.id}
+        assessmentYear={currentCase?.assessment_year || "2026-27"}
+        filingType="ca_assisted"
+      />
+
+      {/* Official User Guidelines & Checklist Modal */}
+      <UserGuidelinesModal
+        visible={showGuidelinesModal}
+        onClose={() => setShowGuidelinesModal(false)}
       />
     </div>
   );

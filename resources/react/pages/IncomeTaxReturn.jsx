@@ -320,7 +320,7 @@ export default function IncomeTaxReturn() {
 
                 <Link to="/agent/hire" className="itr-btn-secondary">
                   <UserCheck size={18} color="#7C3AED" />
-                  Hire a Chartered Accountant
+                  Hire a Tax Agent
                 </Link>
 
                 <a
@@ -352,7 +352,7 @@ export default function IncomeTaxReturn() {
                 </div>
                 <div className="itr-trust-item">
                   <Award size={16} color="#FAA01C" />
-                  <span>Dual CA Verification</span>
+                  <span>Dual Tax Agent Verification</span>
                 </div>
               </div>
             </motion.div>
@@ -639,7 +639,7 @@ export default function IncomeTaxReturn() {
                 <p style={{ fontSize: "15px", color: "#475569", lineHeight: "1.7", marginBottom: "20px" }}>
                   Did you know that over 42% of Indian taxpayers overpay their taxes simply because
                   they miss allowable deductions under Chapter VI-A (80C, 80D, 80G, 80CCD)?
-                  TiQTAX pairs smart algorithms with verified Chartered Accountants to review every
+                  TiQTAX pairs smart algorithms with verified Tax Agents to review every
                   single filing.
                 </p>
 
@@ -660,7 +660,7 @@ export default function IncomeTaxReturn() {
 
                 <div style={{ display: "flex", gap: "14px", flexWrap: "wrap" }}>
                   <Link to="/agent/hire" className="itr-btn-primary" style={{ padding: "12px 22px" }}>
-                    Book a CA Review Call <ArrowRight size={15} />
+                    Book a Tax Agent Review Call <ArrowRight size={15} />
                   </Link>
                   <Link
                     to="/customer-portal"
@@ -686,7 +686,7 @@ export default function IncomeTaxReturn() {
               <div style={{ height: "100%", minHeight: "360px", position: "relative" }}>
                 <img
                   src="/ca_expert_consultation_fresh.jpg"
-                  alt="CA Expert Tax Consultation"
+                  alt="Tax Agent Expert Tax Consultation"
                   style={{
                     width: "100%",
                     height: "100%",
@@ -1248,7 +1248,7 @@ export default function IncomeTaxReturn() {
                   transition: "all 0.2s ease",
                 }}
               >
-                <UserCheck size={18} color="#FAA01C" /> Hire Dedicated CA Expert
+                <UserCheck size={18} color="#FAA01C" /> Hire Dedicated Tax Agent
               </Link>
             </div>
           </div>

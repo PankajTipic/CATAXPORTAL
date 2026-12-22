@@ -30,9 +30,9 @@ export default function FlowSelectionModal({ visible, onClose, pan }) {
   ];
 
   const agentFeatures = [
-    "Dedicated CA specialist assigned to you",
-    "Upload documents — CA handles the rest",
-    "Live chat with your assigned CA anytime",
+    "Dedicated Tax Agent assigned to you",
+    "Upload documents — Tax Agent handles the rest",
+    "Live chat with your assigned Tax Agent anytime",
     "Track status: Pending \u2192 Assigned \u2192 Filed",
     "Ideal for complex income / capital gains",
   ];
@@ -464,7 +464,7 @@ export default function FlowSelectionModal({ visible, onClose, pan }) {
                   fontSize: "11.5px", fontWeight: "700", transition: "all 0.2s",
                 }}
               >
-                {selectedFlow === "hire_ca" ? "&#10003; Hire CA Selected" : "Choose Hire a CA \u2192"}
+                {selectedFlow === "hire_ca" ? "&#10003; Hire Tax Agent Selected" : "Choose Hire a Tax Agent \u2192"}
               </div>
             </div>
           </div>
@@ -520,7 +520,7 @@ export default function FlowSelectionModal({ visible, onClose, pan }) {
                   ? "Select an option above"
                   : selectedFlow === "self"
                     ? "Start Self-Filing \u2192"
-                    : "Proceed to Hire CA \u2192"}
+                    : "Proceed to Hire Tax Agent \u2192"}
               </button>
             </div>
           </div>

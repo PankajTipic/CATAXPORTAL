@@ -95,7 +95,7 @@ export default function RemindersSummaryCard({ track: propTrack = "self" }) {
           <div>
             <h6 style={{ margin: 0, fontWeight: "800", color: "#0f172a", fontSize: "14px" }}>
               {propTrack === "hire_ca"
-                ? "Assigned CA Requests & Action Items"
+                ? "Assigned Tax Agent Requests & Action Items"
                 : "Self-Filing Deadlines & Compliance Alerts"}
             </h6>
             <span style={{ fontSize: "11.5px", color: "#64748b" }}>

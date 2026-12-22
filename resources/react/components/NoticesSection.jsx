@@ -155,7 +155,7 @@ export default function NoticesSection({
       },
       audit_trail: [
         { event: "AIS E-Verification Inquiry Issued", timestamp: "2026-08-20 11:05:00", actor: "Directorate of Systems", type: "system", badge: "ISSUED" },
-        { event: "Notice Assigned to CA Legal Specialist", timestamp: "2026-08-25 15:40:00", actor: "Assessee", type: "ca_assignment", badge: "CA REVIEW" },
+        { event: "Notice Assigned to Tax Agent Legal Specialist", timestamp: "2026-08-25 15:40:00", actor: "Assessee", type: "ca_assignment", badge: "AGENT REVIEW" },
       ],
     },
     {
@@ -326,7 +326,7 @@ export default function NoticesSection({
           [din]: {
             loading: false,
             verified: false,
-            message: res.data?.message || "⚠️ Could not verify — Contact your CA immediately.",
+            message: res.data?.message || "⚠️ Could not verify — Contact your Tax Agent immediately.",
           },
         }));
       }
@@ -351,7 +351,7 @@ export default function NoticesSection({
           [din]: {
             loading: false,
             verified: false,
-            message: "⚠️ Could not verify — Notice DIN not authenticated. Contact your CA immediately.",
+            message: "⚠️ Could not verify — Notice DIN not authenticated. Contact your Tax Agent immediately.",
           },
         }));
       }
@@ -516,9 +516,9 @@ export default function NoticesSection({
               audit_trail: [
                 ...(n.audit_trail || []),
                 {
-                  event: "Notice Marked Resolved via CA Sign-off / Portal Order",
+                  event: "Notice Marked Resolved via Tax Agent Sign-off / Portal Order",
                   timestamp: new Date().toLocaleString("en-IN"),
-                  actor: "CA Legal Sign-off",
+                  actor: "Tax Agent Sign-off",
                   type: "resolved",
                   badge: "RESOLVED",
                 },
@@ -1025,7 +1025,7 @@ export default function NoticesSection({
                         {isPending
                           ? "⚠️ Action Required (Pending)"
                           : isUnderCa
-                          ? "👨‍💼 Under CA Review"
+                          ? "👨‍💼 Under Tax Agent Review"
                           : "✅ Resolved / Response Submitted"}
                       </span>
 
@@ -1310,11 +1310,11 @@ export default function NoticesSection({
                                         audit_trail: [
                                           ...(item.audit_trail || []),
                                           {
-                                            event: "Assigned to CA Legal Specialist",
+                                            event: "Assigned to Tax Agent Legal Specialist",
                                             timestamp: new Date().toLocaleString("en-IN"),
                                             actor: "Taxpayer Request",
                                             type: "ca_assignment",
-                                            badge: "CA REVIEW",
+                                            badge: "AGENT REVIEW",
                                           },
                                         ],
                                       }
@@ -1385,7 +1385,7 @@ export default function NoticesSection({
                         borderRadius: "8px",
                         cursor: "pointer",
                       }}
-                      title="Mark as resolved (requires portal acknowledgement or CA sign-off)"
+                      title="Mark as resolved (requires portal acknowledgement or Tax Agent sign-off)"
                     >
                       Mark Resolved
                     </button>
@@ -1610,7 +1610,7 @@ export default function NoticesSection({
                               onChange={(e) => setRiskAcknowledged(e.target.checked)}
                               style={{ width: "16px", height: "16px", cursor: "pointer" }}
                             />
-                            <span>I understand this is a high-stakes notice. I choose to proceed with self-drafted response without CA review.</span>
+                            <span>I understand this is a high-stakes notice. I choose to proceed with self-drafted response without Tax Agent review.</span>
                           </label>
 
                           <button
@@ -2362,7 +2362,7 @@ export default function NoticesSection({
               <div style={{ display: "flex", gap: "8px" }}>
                 <span>🚨</span>
                 <div>
-                  <strong>24 Hours Remaining:</strong> Critical escalation notification with direct link for one-click CA assignment.
+                  <strong>24 Hours Remaining:</strong> Critical escalation notification with direct link for one-click Tax Agent assignment.
                 </div>
               </div>
             </div>
@@ -2397,7 +2397,7 @@ export default function NoticesSection({
             </p>
             <ul style={{ fontSize: "12.5px", color: "#475569", lineHeight: "1.6" }}>
               <li>An official <strong>E-Response Acknowledgement Number</strong> received from the ITD E-Proceedings portal; OR</li>
-              <li>An explicit <strong>Chartered Accountant Sign-Off</strong> confirming department closure or appellate relief.</li>
+              <li>An explicit <strong>Tax Agent Sign-Off</strong> confirming department closure or appellate relief.</li>
             </ul>
             <p style={{ fontSize: "12px", color: "#64748b", margin: 0 }}>
               This restriction ensures your compliance record remains audit-proof and legally defensible.

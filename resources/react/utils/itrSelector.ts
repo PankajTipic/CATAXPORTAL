@@ -60,11 +60,11 @@ export function evaluateItrEligibility(answers: QuestionnaireAnswers): ItrSelect
       code: 'BUSINESS_INCOME',
       ruleDescription: 'Taxpayers having income from business or profession are ineligible for ITR-1 & ITR-2.',
       severity: 'OUT_OF_SCOPE',
-      message: 'Business or freelance profession income detected. This requires ITR-3 or ITR-4, requiring Professional CA Review.',
+      message: 'Business or freelance profession income detected. This requires ITR-3 or ITR-4, requiring Professional Tax Agent Review.',
     });
     return {
       form: 'PROFESSIONAL_REVIEW',
-      title: 'Professional CA Review Required (ITR-3 / ITR-4)',
+      title: 'Professional Tax Agent Review Required (ITR-3 / ITR-4)',
       badgeColor: 'warning',
       summary: 'Income from business or profession falls outside standard salaried returns (ITR-1 & ITR-2). Our chartered accountants will prepare and file your customized ITR-3/4.',
       canProceedSelf: false,

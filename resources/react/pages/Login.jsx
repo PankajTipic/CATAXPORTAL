@@ -40,7 +40,7 @@ import "./Login.css";
 const FEATURES = [
   { icon: FileCheck2, text: "Auto-sync AIS, TDS and Form 26AS" },
   { icon: CheckCircle2, text: "Review and file in a few minutes" },
-  { icon: Headset, text: "Certified CA support when you need it" },
+  { icon: Headset, text: "Certified Tax Agent support when you need it" },
 ];
 
 export default function Login() {
@@ -52,7 +52,7 @@ export default function Login() {
   const [itForm, setItForm] = useState({
     pan: location.state?.pan || "",
     password: "",
-    assessment_year: "2026-27",
+    assessment_year: "2022-23",
   });
 
   const [emailForm, setEmailForm] = useState({ email: "", password: "" });
@@ -75,7 +75,7 @@ export default function Login() {
     const { name, value } = e.target;
     setItForm((prev) => ({
       ...prev,
-      [name]: name === "pan" ? value.toUpperCase() : value,
+      [name]: value,
     }));
     if (name === "pan") setNotRegisteredPan(null);
   };
@@ -120,12 +120,12 @@ export default function Login() {
     setError("");
     setNotRegisteredPan(null);
 
-    if (!itForm.pan || !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(itForm.pan)) {
-      setError("Please enter a valid 10-character PAN number (e.g. ABCDE1234F).");
+    if (!itForm.pan || !itForm.pan.trim()) {
+      setError("Please enter your username.");
       return;
     }
     if (!itForm.password) {
-      setError("Please enter your Income Tax e-filing portal password.");
+      setError("Please enter your password.");
       return;
     }
 
@@ -152,7 +152,7 @@ export default function Login() {
       agreed: true,
       agreed_at: new Date().toISOString(),
       consent_type: "ITD_AIS_26AS_FETCH",
-      terms: "Authorized portal & CA to fetch AIS, 26AS, and Form 16 data from Income Tax e-Filing Portal",
+      terms: "Authorized portal & Tax Agent to fetch AIS, 26AS, and Form 16 data from Income Tax e-Filing Portal",
     };
     localStorage.setItem(`ais_consent_${itForm.pan}`, JSON.stringify(consentRecord));
     localStorage.setItem("latest_ais_consent", JSON.stringify(consentRecord));
@@ -165,9 +165,9 @@ export default function Login() {
 
     try {
       const { data } = await api.post("/itr/login-fetch", {
-        pan: itForm.pan,
+        username: itForm.pan.trim(),
         password: itForm.password,
-        assessment_year: itForm.assessment_year,
+        financial_year: itForm.assessment_year,
         consent_granted: true,
       });
 
@@ -179,25 +179,30 @@ export default function Login() {
 
       localStorage.setItem("auth_token", data.token);
       localStorage.setItem("user", JSON.stringify(data.user));
-      localStorage.setItem("user_pan", itForm.pan);
+      localStorage.setItem("user_pan", data.user.pan || itForm.pan.trim());
       localStorage.setItem("tax_data", JSON.stringify(data.tax_data));
-      localStorage.setItem("assessment_year", data.assessment_year);
+      localStorage.setItem("assessment_year", data.assessment_year || itForm.assessment_year);
+      if (data.clientId) {
+        localStorage.setItem("finhub_client_id", data.clientId);
+      }
+      if (data.ais_response) {
+        localStorage.setItem("finhub_ais_response", JSON.stringify(data.ais_response));
+      }
+      if (data.form26as_response) {
+        localStorage.setItem("finhub_26as_response", JSON.stringify(data.form26as_response));
+      }
+      if (data.itr_response) {
+        localStorage.setItem("finhub_itr_response", JSON.stringify(data.itr_response));
+      }
 
       setShowAgreementModal(false);
-      navigate(getTargetPortal(itForm.pan));
+      navigate(getTargetPortal(data.user.pan || itForm.pan.trim()));
     } catch (err) {
       setShowAgreementModal(false);
-      if (err.response?.status === 404 && err.response?.data?.status === "not_registered") {
-        setNotRegisteredPan(itForm.pan);
-        setError(
-          `PAN ${itForm.pan} is not registered on the Income Tax portal. You can register it from here.`
-        );
-      } else {
-        setError(
-          err.response?.data?.message ||
-            "Income Tax Portal authentication failed. Please check your credentials."
-        );
-      }
+      setError(
+        err.response?.data?.message ||
+          "Authentication failed. Please check your username and password."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -340,7 +345,7 @@ export default function Login() {
 
               <form onSubmit={handleItSubmit} noValidate className="tq-form">
                 <div className="tq-field">
-                  <label htmlFor="it_pan" className="tq-label">PAN (username)</label>
+                  <label htmlFor="it_pan" className="tq-label">Username / PAN</label>
                   <div className="tq-input-wrap">
                     <User size={15} className="tq-input-icon" />
                     <input
@@ -348,12 +353,10 @@ export default function Login() {
                       name="pan"
                       type="text"
                       className="tq-input"
-                      placeholder="ABCDE1234F"
-                      maxLength={10}
+                      placeholder="Enter username or PAN (e.g. Admin)"
                       value={itForm.pan}
                       onChange={handleItChange}
                       autoComplete="username"
-                      autoCapitalize="characters"
                       required
                     />
                   </div>
@@ -387,6 +390,24 @@ export default function Login() {
                     >
                       {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                     </button>
+                  </div>
+                </div>
+
+                <div className="tq-field">
+                  <label htmlFor="it_fy" className="tq-label">Financial Year (for AIS)</label>
+                  <div className="tq-input-wrap">
+                    <select
+                      id="it_fy"
+                      name="assessment_year"
+                      className="tq-input"
+                      value={itForm.assessment_year}
+                      onChange={handleItChange}
+                    >
+                      <option value="2025-26">2025-26</option>
+                      <option value="2024-25">2024-25</option>
+                      <option value="2023-24">2023-24</option>
+                      <option value="2022-23">2022-23</option>
+                    </select>
                   </div>
                 </div>
 
@@ -460,7 +481,7 @@ export default function Login() {
           </div>
 
           <p className="tq-consent-text">
-            To prepare your Chartered Accountant client file and optimise your return, we need your explicit
+            To prepare your Tax Agent client file and optimise your return, we need your explicit
             authorisation to fetch your tax data from the Income Tax e-Filing server.
           </p>
 

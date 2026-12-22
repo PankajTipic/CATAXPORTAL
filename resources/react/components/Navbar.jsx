@@ -155,6 +155,21 @@ export default function Navbar({ onOpenLogin }) {
             </Link>
 
             <Link
+              to="/user-guidelines"
+              style={{
+                textDecoration: "none",
+                fontSize: "14px",
+                fontWeight: "600",
+                color: location.pathname === "/user-guidelines" ? "#FB923C" : "#334155",
+                transition: "color 0.15s",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.color = "#FB923C")}
+              onMouseLeave={(e) => (e.currentTarget.style.color = location.pathname === "/user-guidelines" ? "#FB923C" : "#334155")}
+            >
+              User Guidelines
+            </Link>
+
+            <Link
               to="/contact"
               style={{
                 textDecoration: "none",
@@ -328,7 +343,7 @@ export default function Navbar({ onOpenLogin }) {
                   onClick={() => setMobileMenuOpen(false)}
                   style={{ textDecoration: "none", color: "#0E1B2E", fontWeight: "700", fontSize: "15px" }}
                 >
-                  ⚙️ How It Works (Self-File &amp; Hire CA)
+                  ⚙️ How It Works (Self-File &amp; Hire Tax Agent)
                 </Link>
                 <Link
                   to="/customer-portal"
@@ -343,6 +358,13 @@ export default function Navbar({ onOpenLogin }) {
                   style={{ textDecoration: "none", color: "#0E1B2E", fontWeight: "600", fontSize: "15px" }}
                 >
                   🧑‍💼 Hire a Tax Consultant
+                </Link>
+                <Link
+                  to="/user-guidelines"
+                  onClick={() => setMobileMenuOpen(false)}
+                  style={{ textDecoration: "none", color: "#2563EB", fontWeight: "700", fontSize: "15px" }}
+                >
+                  📖 User Guidelines
                 </Link>
                 <Link
                   to="/ca-login"

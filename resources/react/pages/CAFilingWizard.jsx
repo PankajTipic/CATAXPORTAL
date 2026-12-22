@@ -4241,7 +4241,7 @@ function StepPortal({ caseData, onDone, onRefresh }) {
       // Mark as registered
       await api.post(`/agent-requests/${caseData.id}/govt-portal-check`, {
         is_registered: true,
-        notes: "CA logged in successfully via IT Portal. AIS/26AS auto-fetched.",
+        notes: "Tax Agent logged in successfully via IT Portal. AIS/26AS auto-fetched.",
       });
 
       // Auto-fetch AIS + 26AS
@@ -4307,7 +4307,7 @@ function StepPortal({ caseData, onDone, onRefresh }) {
     try {
       await api.post(`/agent-requests/${caseData.id}/govt-portal-check`, {
         is_registered: true,
-        notes: "Registered on IT portal via Aadhaar OTP by CA",
+        notes: "Registered on IT portal via Aadhaar OTP by Tax Agent",
       });
 
       try {
@@ -5402,13 +5402,13 @@ function StepDossierAndFiling({
               <div style={{ background: "#f0fdf4", border: "1.5px solid #86efac", borderRadius: "12px", padding: "16px", color: "#166534" }}>
                 <div style={{ fontWeight: 800, fontSize: "14px", display: "flex", alignItems: "center", gap: "6px" }}>
                   <span>🛡️</span>
-                  <span>4-Eye Quality Gate Certified by Senior CA Partner</span>
+                  <span>4-Eye Quality Gate Certified by Senior Tax Agent</span>
                 </div>
                 <div style={{ fontSize: "12.5px", marginTop: "6px", lineHeight: "1.5", color: "#15803d" }}>
                   TDS credits (26AS), investment proofs, gross income heads, and regime calculations have been audited and signed off.
                 </div>
                 <div style={{ marginTop: "10px", fontSize: "11.5px", color: "#166534", fontWeight: 700 }}>
-                  Assigned Partner: {caseData?.specialist?.name || "CA Principal Partner (Admin)"}
+                  Assigned Partner: {caseData?.specialist?.name || "Principal Tax Agent (Admin)"}
                 </div>
               </div>
             ) : (
@@ -6541,7 +6541,7 @@ export default function CAFilingWizard({
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span style={{ color: "#64748b" }}>Assigned Specialist:</span>
                   <strong style={{ color: "#0f172a" }}>
-                    {caseData?.assigned_employee?.name || currentUser?.name || "CA Principal Partner (Admin)"}
+                    {caseData?.assigned_employee?.name || currentUser?.name || "Principal Tax Agent (Admin)"}
                   </strong>
                 </div>
               </div>

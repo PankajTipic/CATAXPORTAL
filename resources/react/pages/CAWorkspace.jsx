@@ -456,11 +456,11 @@ function MiniBar({ data }) {
 
 // Demo records
 const DEMO_PAYMENTS = [
-  { id: 1, client: "Rahul Mehta",  pan: "ABCPM1234F", type: "Hire-a-CA", amount: 2500, status: "paid",    date: "02 Oct" },
+  { id: 1, client: "Rahul Mehta",  pan: "ABCPM1234F", type: "Hire-a-Tax-Agent", amount: 2500, status: "paid",    date: "02 Oct" },
   { id: 2, client: "Priya Sharma", pan: "BCMPS5678G", type: "Self Filing", amount: 499, status: "paid",    date: "01 Oct" },
-  { id: 3, client: "Amit Joshi",   pan: "CQPAJ9012H", type: "Hire-a-CA", amount: 3500, status: "pending", date: "28 Sep" },
-  { id: 4, client: "Neha Gupta",   pan: "DGPNG8901I", type: "Hire-a-CA", amount: 2500, status: "paid",    date: "25 Sep" },
-  { id: 5, client: "Rohit Verma",  pan: "ELKPV3456K", type: "Hire-a-CA", amount: 2500, status: "paid",    date: "22 Sep" },
+  { id: 3, client: "Amit Joshi",   pan: "CQPAJ9012H", type: "Hire-a-Tax-Agent", amount: 3500, status: "pending", date: "28 Sep" },
+  { id: 4, client: "Neha Gupta",   pan: "DGPNG8901I", type: "Hire-a-Tax-Agent", amount: 2500, status: "paid",    date: "25 Sep" },
+  { id: 5, client: "Rohit Verma",  pan: "ELKPV3456K", type: "Hire-a-Tax-Agent", amount: 2500, status: "paid",    date: "22 Sep" },
 ];
 
 const DEMO_NOTICES = [
@@ -500,8 +500,8 @@ export default function CAWorkspace({ currentUser, requests = [] }) {
   const [actTab,  setActTab]    = React.useState("breakdown"); // breakdown | payments | analytics
   const [flowSubTab, setFlowSubTab] = React.useState("hire");   // hire | self
 
-  const caName   = currentUser?.name        || "CA Staff";
-  const caRole   = currentUser?.role === "admin" ? "CA Partner (Admin)" : "Tax Associate";
+  const caName   = currentUser?.name        || "Tax Agent Staff";
+  const caRole   = currentUser?.role === "admin" ? "Tax Agent Partner (Admin)" : "Tax Associate";
   const caMember = currentUser?.employee_no || currentUser?.membership_no || `MEM-${currentUser?.id||"001"}`;
   const now      = new Date();
   const greet    = now.getHours() < 12 ? "Good morning" : now.getHours() < 17 ? "Good afternoon" : "Good evening";
@@ -701,7 +701,7 @@ export default function CAWorkspace({ currentUser, requests = [] }) {
                 borderRadius: "4px",
               }}
             >
-              ✓ ICAI Verified Partner
+              ✓ Verified Tax Partner
             </span>
           </div>
 
@@ -1357,7 +1357,7 @@ export default function CAWorkspace({ currentUser, requests = [] }) {
               <div>
                 <div style={{ display: "flex", borderBottom: "1px solid #F1F5F9" }}>
                   {[
-                    ["hire", "Hire-a-CA Pipeline"],
+                    ["hire", "Hire-a-Tax-Agent Pipeline"],
                     ["self", "Self-Filing Stream"],
                   ].map(([id, lbl]) => (
                     <button
@@ -1388,7 +1388,7 @@ export default function CAWorkspace({ currentUser, requests = [] }) {
                         { l: "In Preparation", v: fmtNum(stages.in_prog), c: C.indigo.text },
                         { l: "Prepared / Ready", v: fmtNum(stages.prepared), c: C.purple.text },
                         { l: "Filed with ITD", v: fmtNum(stages.completed), c: C.emerald.text },
-                        { l: "Hire-a-CA Revenue", v: fmtRs(stats.hireRevenue), c: C.emerald.text },
+                        { l: "Hire-a-Tax-Agent Revenue", v: fmtRs(stats.hireRevenue), c: C.emerald.text },
                       ].map((r) => (
                         <div
                           key={r.l}
@@ -1479,8 +1479,8 @@ export default function CAWorkspace({ currentUser, requests = [] }) {
                             fontWeight: 700,
                             padding: "0 4px",
                             borderRadius: "3px",
-                            background: p.type === "Hire-a-CA" ? C.indigo.bg : "#F1F5F9",
-                            color: p.type === "Hire-a-CA" ? C.indigo.text : "#475569",
+                            background: p.type === "Hire-a-Tax-Agent" ? C.indigo.bg : "#F1F5F9",
+                            color: p.type === "Hire-a-Tax-Agent" ? C.indigo.text : "#475569",
                           }}
                         >
                           {p.type}

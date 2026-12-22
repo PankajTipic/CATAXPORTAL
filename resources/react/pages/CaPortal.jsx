@@ -25,6 +25,9 @@ import PlatformAdminDashboard from "./PlatformAdminDashboard";
 import CAWorkspace from "./CAWorkspace";
 import PaymentManagement from "../components/PaymentManagement";
 import TablePagination from "../components/TablePagination";
+import AdminDocumentVault from "../components/AdminDocumentVault";
+import AuditTrailView from "../components/AuditTrailView";
+import AdminGuidelinesManager from "../components/AdminGuidelinesManager";
 import logo from "../../../public/LOGO1.png";
 
 export default function CaPortal({ defaultNav }) {
@@ -248,7 +251,7 @@ export default function CaPortal({ defaultNav }) {
         `/admin/agent-requests/${selectedRequest.id}/assign`,
         { employee_id: selectedEmployeeId }
       );
-      setActionAlert({ type: "success", text: data.message || "Case successfully assigned to CA associate." });
+      setActionAlert({ type: "success", text: data.message || "Case successfully assigned to Tax Agent associate." });
       setShowAssignModal(false);
       fetchPortalData();
     } catch (err) {
@@ -599,7 +602,7 @@ export default function CaPortal({ defaultNav }) {
                   textOverflow: "ellipsis",
                 }}
               >
-                {currentUser?.name || "CA Practitioner"}
+                {currentUser?.name || "Tax Agent Practitioner"}
               </div>
               <div
                 style={{
@@ -794,9 +797,197 @@ export default function CaPortal({ defaultNav }) {
             );
           })}
 
+          {/* CA WORKSPACE & TOOLS (Available for both Admin and Employees) */}
+          <div
+            style={{
+              fontSize: "8.5px",
+              fontWeight: "800",
+              color: "#64748B",
+              textTransform: "uppercase",
+              paddingLeft: "6px",
+              marginTop: "8px",
+              letterSpacing: "0.5px",
+              marginBottom: "2px",
+            }}
+          >
+            TOOLS & COMPLIANCE
+          </div>
+
+          {/* Upload JSON (Accessible to both Admin & Employees) */}
+          <div
+            onClick={() => setActiveNav("platform_dashboard")}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: "5px 8px",
+              borderRadius: "6px",
+              cursor: "pointer",
+              background:
+                activeNav === "platform_dashboard"
+                  ? "linear-gradient(90deg, rgba(255, 122, 0, 0.2) 0%, rgba(255, 20, 147, 0.22) 50%, rgba(124, 58, 237, 0.2) 100%)"
+                  : "transparent",
+              color:
+                activeNav === "platform_dashboard" ? "#FFFFFF" : "#CBD5E1",
+              fontWeight:
+                activeNav === "platform_dashboard" ? "800" : "500",
+              fontSize: "10.5px",
+              borderLeft:
+                activeNav === "platform_dashboard"
+                  ? "2.5px solid #FF1493"
+                  : "2.5px solid transparent",
+              transition: "all 0.15s ease",
+            }}
+          >
+            <div className="d-flex align-items-center gap-1">
+              <span style={{ fontSize: "12px" }}>📤</span>
+              <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Upload JSON</span>
+            </div>
+            <span
+              style={{
+                background: "rgba(255, 20, 147, 0.2)",
+                color: "#F472B6",
+                padding: "1px 5px",
+                borderRadius: "100px",
+                fontSize: "8.5px",
+                fontWeight: "800",
+              }}
+            >
+              ITR
+            </span>
+          </div>
+
+          {/* Central Document Vault (Accessible to both Admin & Employees) */}
+          <div
+            onClick={() => setActiveNav("document_vault")}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: "5px 8px",
+              borderRadius: "6px",
+              cursor: "pointer",
+              background:
+                activeNav === "document_vault"
+                  ? "linear-gradient(90deg, rgba(99, 102, 241, 0.28) 0%, rgba(139, 92, 246, 0.25) 50%, rgba(236, 72, 153, 0.2) 100%)"
+                  : "transparent",
+              color: activeNav === "document_vault" ? "#FFFFFF" : "#CBD5E1",
+              fontWeight: activeNav === "document_vault" ? "800" : "500",
+              fontSize: "10.5px",
+              borderLeft:
+                activeNav === "document_vault"
+                  ? "2.5px solid #6366F1"
+                  : "2.5px solid transparent",
+              transition: "all 0.15s ease",
+            }}
+          >
+            <div className="d-flex align-items-center gap-1">
+              <span style={{ fontSize: "12px" }}>📁</span>
+              <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Document Vault</span>
+            </div>
+            <span
+              style={{
+                background: "linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%)",
+                color: "#FFFFFF",
+                padding: "1px 5px",
+                borderRadius: "100px",
+                fontSize: "8.5px",
+                fontWeight: "800",
+                boxShadow: "0 2px 6px rgba(99, 102, 241, 0.3)",
+              }}
+            >
+              VAULT
+            </span>
+          </div>
+
+          {/* Staff Audit Trail (Accessible to both Admin & Employees) */}
+          <div
+            onClick={() => setActiveNav("audit_trail")}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: "5px 8px",
+              borderRadius: "6px",
+              cursor: "pointer",
+              background:
+                activeNav === "audit_trail"
+                  ? "linear-gradient(90deg, rgba(16, 185, 129, 0.25) 0%, rgba(6, 182, 212, 0.25) 100%)"
+                  : "transparent",
+              color: activeNav === "audit_trail" ? "#FFFFFF" : "#CBD5E1",
+              fontWeight: activeNav === "audit_trail" ? "800" : "500",
+              fontSize: "10.5px",
+              borderLeft:
+                activeNav === "audit_trail"
+                  ? "2.5px solid #10B981"
+                  : "2.5px solid transparent",
+              transition: "all 0.15s ease",
+            }}
+          >
+            <div className="d-flex align-items-center gap-1">
+              <span style={{ fontSize: "12px" }}>📜</span>
+              <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Audit Trail</span>
+            </div>
+            <span
+              style={{
+                background: "linear-gradient(135deg, #10B981 0%, #059669 100%)",
+                color: "#FFFFFF",
+                padding: "1px 5px",
+                borderRadius: "100px",
+                fontSize: "8.5px",
+                fontWeight: "800",
+                boxShadow: "0 2px 6px rgba(16, 185, 129, 0.3)",
+              }}
+            >
+              AUDIT
+            </span>
+          </div>
+
+          {/* User Guidelines CMS */}
+          <div
+            onClick={() => setActiveNav("guidelines_manager")}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: "5px 8px",
+              borderRadius: "6px",
+              cursor: "pointer",
+              background:
+                activeNav === "guidelines_manager"
+                  ? "linear-gradient(90deg, rgba(245, 158, 11, 0.25) 0%, rgba(234, 88, 12, 0.25) 100%)"
+                  : "transparent",
+              color: activeNav === "guidelines_manager" ? "#FFFFFF" : "#CBD5E1",
+              fontWeight: activeNav === "guidelines_manager" ? "800" : "500",
+              fontSize: "10.5px",
+              borderLeft:
+                activeNav === "guidelines_manager"
+                  ? "2.5px solid #F59E0B"
+                  : "2.5px solid transparent",
+              transition: "all 0.15s ease",
+            }}
+          >
+            <div className="d-flex align-items-center gap-1">
+              <span style={{ fontSize: "12px" }}>📖</span>
+              <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>User Guidelines</span>
+            </div>
+            <span
+              style={{
+                background: "linear-gradient(135deg, #F59E0B 0%, #D97706 100%)",
+                color: "#FFFFFF",
+                padding: "1px 5px",
+                borderRadius: "100px",
+                fontSize: "8.5px",
+                fontWeight: "800",
+                boxShadow: "0 2px 6px rgba(245, 158, 11, 0.3)",
+              }}
+            >
+              CMS
+            </span>
+          </div>
+
           {isAdmin && (
             <>
-              {/* Upload section */}
               <div
                 style={{
                   fontSize: "8.5px",
@@ -810,36 +1001,6 @@ export default function CaPortal({ defaultNav }) {
                 }}
               >
                 ADMINISTRATION
-              </div>
-              <div
-                onClick={() => setActiveNav("platform_dashboard")}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "5px 8px",
-                  borderRadius: "6px",
-                  cursor: "pointer",
-                  background:
-                    activeNav === "platform_dashboard"
-                      ? "linear-gradient(90deg, rgba(255, 122, 0, 0.2) 0%, rgba(255, 20, 147, 0.22) 50%, rgba(124, 58, 237, 0.2) 100%)"
-                      : "transparent",
-                  color:
-                    activeNav === "platform_dashboard" ? "#FFFFFF" : "#CBD5E1",
-                  fontWeight:
-                    activeNav === "platform_dashboard" ? "800" : "500",
-                  fontSize: "10.5px",
-                  borderLeft:
-                    activeNav === "platform_dashboard"
-                      ? "2.5px solid #FF1493"
-                      : "2.5px solid transparent",
-                  transition: "all 0.15s ease",
-                }}
-              >
-                <div className="d-flex align-items-center gap-1">
-                  <span style={{ fontSize: "12px" }}>📤</span>
-                  <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Upload JSON</span>
-                </div>
               </div>
 
               {/* Firm Directory section */}
@@ -1042,10 +1203,16 @@ export default function CaPortal({ defaultNav }) {
                 ? `My Active Desk`
                 : activeNav === "platform_dashboard"
                 ? "📤 Upload JSON & E-Filing Compliance"
+                : activeNav === "document_vault"
+                ? "📁 Central Document Vault — Permanent Tax Archive"
+                : activeNav === "audit_trail"
+                ? "📜 Staff Filing Audit Trail & Compliance Timeline"
+                : activeNav === "guidelines_manager"
+                ? "📖 User Guidelines & Filing Instructions Manager"
                 : activeNav === "payments"
                 ? "💳 Payment Management & Revenue Console"
                 : activeNav === "staff_directory"
-                ? "Chartered Accountant Associates Directory"
+                ? "Tax Agent Associates Directory"
                 : activeNav === "contact_inquiries"
                 ? "Customer Inquiries & Support Tickets"
                 : "Assisted ITR Client Cases"}
@@ -1113,8 +1280,26 @@ export default function CaPortal({ defaultNav }) {
             <PaymentManagement currentUser={currentUser} />
           )}
 
+          {/* ═════════ CENTRAL DOCUMENT VAULT ═════════ */}
+          {activeNav === "document_vault" && (
+            <AdminDocumentVault currentUser={currentUser} />
+          )}
+
+          {/* ═════════ AUDIT TRAIL ═════════ */}
+          {activeNav === "audit_trail" && (
+            <AuditTrailView
+              currentUser={currentUser}
+              onNavigateToCase={(id) => navigate(`/ca-portal/client/${id}`)}
+            />
+          )}
+
+          {/* ═════════ USER GUIDELINES CMS ═════════ */}
+          {activeNav === "guidelines_manager" && (
+            <AdminGuidelinesManager currentUser={currentUser} />
+          )}
+
           {/* ═════════ STANDARD FILING CONSOLE (All other views) ═════════ */}
-          {activeNav !== "platform_dashboard" && activeNav !== "my_workspace" && activeNav !== "payments" && (
+          {activeNav !== "platform_dashboard" && activeNav !== "my_workspace" && activeNav !== "payments" && activeNav !== "document_vault" && activeNav !== "audit_trail" && activeNav !== "guidelines_manager" && (
             <>
 
               {actionAlert.text && (
@@ -1640,7 +1825,7 @@ export default function CaPortal({ defaultNav }) {
                                         setShowAssignModal(true);
                                       }}
                                       className="btn btn-light btn-sm fw-bold border"
-                                      title="Assign to CA Associate"
+                                      title="Assign to Tax Agent Associate"
                                       style={{
                                         borderRadius: "4px",
                                         padding: "2px 6px",
@@ -2783,7 +2968,7 @@ export default function CaPortal({ defaultNav }) {
               onChange={(e) => setSelectedEmployeeId(e.target.value)}
               style={{ borderRadius: "10px", padding: "10px" }}
             >
-              <option value="">-- Choose CA Employee --</option>
+              <option value="">-- Choose Tax Agent Employee --</option>
               {employees.map((emp) => (
                 <option key={emp.id} value={emp.id}>
                   {emp.name} ({emp.email})
@@ -2878,7 +3063,7 @@ export default function CaPortal({ defaultNav }) {
             <AgentChat
               requestId={selectedRequest.id}
               isAgentOrAdmin={true}
-              currentUserName={currentUser?.name || "CA Staff"}
+              currentUserName={currentUser?.name || "Tax Agent Staff"}
             />
           )}
         </CModalBody>
@@ -2906,7 +3091,7 @@ export default function CaPortal({ defaultNav }) {
               onChange={(e) =>
                 setStaffFormData((prev) => ({ ...prev, name: e.target.value }))
               }
-              placeholder="e.g. CA Amit Sharma"
+              placeholder="e.g. Amit Sharma"
               style={{ borderRadius: "10px" }}
             />
           </div>
@@ -2951,8 +3136,8 @@ export default function CaPortal({ defaultNav }) {
               }
               style={{ borderRadius: "10px" }}
             >
-              <option value="employee">Employee / CA Filing Associate</option>
-              <option value="admin">Principal CA Partner (Admin)</option>
+              <option value="employee">Employee / Tax Filing Associate</option>
+              <option value="admin">Principal Tax Agent (Admin)</option>
             </CFormSelect>
           </div>
 
@@ -3045,8 +3230,8 @@ export default function CaPortal({ defaultNav }) {
               }
               style={{ borderRadius: "10px" }}
             >
-              <option value="employee">Employee / CA Filing Associate</option>
-              <option value="admin">Principal CA Partner (Admin)</option>
+              <option value="employee">Employee / Tax Filing Associate</option>
+              <option value="admin">Principal Tax Agent (Admin)</option>
             </CFormSelect>
           </div>
 

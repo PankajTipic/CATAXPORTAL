@@ -76,6 +76,10 @@ export default function TaxDeductionsStep({
   deductionData = {},
   setDeductionData,
   incomeData = {},
+  chosenRegime = null,
+  setChosenRegime,
+  newTaxLiability = null,
+  oldTaxLiability = null,
   userPan = "ABCDE1234F",
   isEmptyUser = false,
   stepText = "Step 4 of 6: Tax Deductions",
@@ -119,48 +123,22 @@ export default function TaxDeductionsStep({
   const proofFileInputRef = useRef(null);
 
   // List of additional investments added outside Form 16
-  const [additionalProofs, setAdditionalProofs] = useState(() => {
-    if (isBlankUser) return [];
-    return [
-      {
-        id: "proof_1",
-        section: "sec80c",
-        title: "HDFC Life Click 2 Protect Term Insurance",
-        amount: 28000,
-        fileName: "HDFC_Life_Receipt_2025-26.pdf",
-        dateAdded: "18-Jan-2026",
-      },
-      {
-        id: "proof_2",
-        section: "sec80ccd1b",
-        title: "Tier 1 NPS Voluntary Contribution via eNPS",
-        amount: 50000,
-        fileName: "NPS_Transaction_Statement.pdf",
-        dateAdded: "04-Feb-2026",
-      },
-    ];
-  });
+  const [additionalProofs, setAdditionalProofs] = useState([]);
 
   // Section 80D Sub-rows State (Self & Family vs Parents)
-  const [parentsSenior, setParentsSenior] = useState(true);
-  const [sec80dBreakup, setSec80dBreakup] = useState(() => {
-    if (isBlankUser) return { selfFamily: 0, parents: 0, preventiveHealth: 0 };
-    return {
-      selfFamily: 22000,
-      parents: 35000,
-      preventiveHealth: 4500,
-    };
-  });
+  const [parentsSenior, setParentsSenior] = useState(false);
+  const [sec80dBreakup, setSec80dBreakup] = useState(() => ({
+    selfFamily: Number(deductionData.sec80d || 0),
+    parents: 0,
+    preventiveHealth: 0,
+  }));
 
   // HRA Verification State
   const [rentReceiptFile, setRentReceiptFile] = useState(null);
-  const [hraInputs, setHraInputs] = useState(() => {
-    if (isBlankUser) return { monthlyRentPaid: 0, basicSalary: 0, isMetro: false };
-    return {
-      monthlyRentPaid: 25000,
-      basicSalary: 600000,
-      isMetro: true, // 50% for Delhi, Mumbai, Kolkata, Chennai
-    };
+  const [hraInputs, setHraInputs] = useState({
+    monthlyRentPaid: 0,
+    basicSalary: 0,
+    isMetro: false,
   });
   const rentFileInputRef = useRef(null);
 
@@ -171,46 +149,34 @@ export default function TaxDeductionsStep({
     form26asFile && (form26asFile.status === "parsed" || form26asFile.name || form26asFile.fileName || form26asFile.file_name) && form26asFile.status !== "parsing" && form26asFile.status !== "error"
   );
 
-  // Base Extracted Values (from Form 16 if parsed, fallback to default profile)
+  // Base Extracted Values (from Form 16 if parsed, 0 otherwise — no static defaults)
   const baseFromDoc = useMemo(() => {
     const p = form16File?.parsed || {};
     return {
-      sec80c: p.sec80c ?? (isBlankUser ? 0 : 95000),
-      sec80d: p.sec80d ?? (isBlankUser ? 0 : 22000),
-      hra: p.hraExemption ?? (isBlankUser ? 0 : 120000),
-      pt: p.professionalTax ?? (isBlankUser ? 0 : 2500),
-      sec80ccd1b: p.sec80ccd1b ?? 0,
-      sec80e: p.sec80e ?? 0,
-      sec80g: p.sec80g ?? 0,
-      sec24b: (p.netHouseProperty && p.netHouseProperty < 0) ? Math.abs(p.netHouseProperty) : (incomeData.houseProperty < 0 ? Math.abs(incomeData.houseProperty) : (isBlankUser ? 0 : 180000)),
+      sec80c: Number(p.sec80c ?? 0),
+      sec80d: Number(p.sec80d ?? 0),
+      hra: Number(p.hraExemption ?? 0),
+      pt: Number(p.professionalTax ?? 0),
+      sec80ccd1b: Number(p.sec80ccd1b ?? 0),
+      sec80e: Number(p.sec80e ?? 0),
+      sec80g: Number(p.sec80g ?? 0),
+      sec80ccd2: Number(p.sec80ccd2 ?? deductionData.sec80ccd2 ?? 0),
+      sec24b: (p.netHouseProperty && p.netHouseProperty < 0) ? Math.abs(p.netHouseProperty) : (incomeData.houseProperty < 0 ? Math.abs(incomeData.houseProperty) : 0),
     };
-  }, [form16File, incomeData.houseProperty, isBlankUser]);
+  }, [form16File, incomeData.houseProperty]);
 
   // Overridden / User-adjusted values per section
-  const [claimedValues, setClaimedValues] = useState(() => {
-    if (isBlankUser) {
-      return {
-        sec80c: 0,
-        sec80d: 0,
-        hra: 0,
-        pt: 0,
-        sec80ccd1b: 0,
-        sec80e: 0,
-        sec80g: 0,
-        sec24b: 0,
-      };
-    }
-    return {
-      sec80c: 95000,
-      sec80d: 22000,
-      hra: 120000,
-      pt: 2500,
-      sec80ccd1b: 0,
-      sec80e: 0,
-      sec80g: 0,
-      sec24b: 180000,
-    };
-  });
+  const [claimedValues, setClaimedValues] = useState(() => ({
+    sec80c: Number(deductionData.sec80c || 0),
+    sec80d: Number(deductionData.sec80d || 0),
+    hra: Number(deductionData.hra || 0),
+    pt: Number(deductionData.pt || 0),
+    sec80ccd1b: Number(deductionData.sec80ccd1b || 0),
+    sec80e: Number(deductionData.sec80e || 0),
+    sec80g: Number(deductionData.sec80g || 0),
+    sec80ccd2: Number(deductionData.sec80ccd2 || 0),
+    sec24b: Number(deductionData.sec24b || 0),
+  }));
 
   // Keep claimedValues synchronized with baseFromDoc when doc updates
   useEffect(() => {
@@ -223,12 +189,13 @@ export default function TaxDeductionsStep({
       sec80ccd1b: baseFromDoc.sec80ccd1b,
       sec80e: baseFromDoc.sec80e,
       sec80g: baseFromDoc.sec80g,
+      sec80ccd2: baseFromDoc.sec80ccd2,
       sec24b: baseFromDoc.sec24b,
     }));
   }, [baseFromDoc]);
 
   // Auto-calculated Section 80TTA (Savings Interest) from incomeData
-  const sec80TTA = Math.min(Number(incomeData.interest || 42700), 10000);
+  const sec80TTA = Math.min(Number(incomeData.interest || 0), 10000);
 
   // Sum of Additional Proofs per section
   const additionalSums = useMemo(() => {
@@ -238,6 +205,7 @@ export default function TaxDeductionsStep({
       sec80ccd1b: 0,
       sec80e: 0,
       sec80g: 0,
+      sec80ccd2: 0,
       sec24b: 0,
     };
     additionalProofs.forEach((p) => {
@@ -256,6 +224,7 @@ export default function TaxDeductionsStep({
       hra: claimedValues.hra,
       pt: claimedValues.pt,
       sec80ccd1b: claimedValues.sec80ccd1b + (additionalSums.sec80ccd1b || 0),
+      sec80ccd2: (claimedValues.sec80ccd2 || 0) + (additionalSums.sec80ccd2 || 0),
       sec80e: claimedValues.sec80e + (additionalSums.sec80e || 0),
       sec80g: claimedValues.sec80g + (additionalSums.sec80g || 0),
       sec24b: claimedValues.sec24b + (additionalSums.sec24b || 0),
@@ -272,8 +241,10 @@ export default function TaxDeductionsStep({
         hra: effectiveTotals.hra,
         pt: effectiveTotals.pt,
         sec80ccd1b: effectiveTotals.sec80ccd1b,
+        sec80ccd2: effectiveTotals.sec80ccd2,
         sec80e: effectiveTotals.sec80e,
         sec80g: effectiveTotals.sec80g,
+        sec24b: effectiveTotals.sec24b,
       });
     }
   }, [effectiveTotals, setDeductionData]);
@@ -303,10 +274,10 @@ export default function TaxDeductionsStep({
   // 3. 50% (Metro) or 40% (Non-Metro) of Basic Salary
   const computedHraExemption = useMemo(() => {
     const annualRent = hraInputs.monthlyRentPaid * 12;
-    const basic = hraInputs.basicSalary || 600000;
+    const basic = hraInputs.basicSalary || 0;
     const rentMinusTen = Math.max(0, annualRent - basic * 0.1);
     const percentOfBasic = basic * (hraInputs.isMetro ? 0.5 : 0.4);
-    const actualHra = claimedValues.hra || 120000;
+    const actualHra = claimedValues.hra || 0;
 
     return Math.round(Math.min(actualHra, rentMinusTen, percentOfBasic));
   }, [hraInputs, claimedValues.hra]);
@@ -317,7 +288,8 @@ export default function TaxDeductionsStep({
 
   // DUAL REGIME TOTALS
   // 1. Old Regime Deductions
-  const oldStdDeduction = 50000;
+  const rawSalaryVal = Number(incomeData.salary || 0);
+  const oldStdDeduction = rawSalaryVal > 0 ? Math.min(rawSalaryVal, 50000) : 0;
   const eligible80C = Math.min(effectiveTotals.sec80c, limits.sec80c);
   const eligible80D = Math.min(
     effectiveTotals.sec80d,
@@ -339,10 +311,16 @@ export default function TaxDeductionsStep({
     effectiveTotals.sec80g +
     eligible24B;
 
-  // 2. New Regime Deductions (Sec 115BAC: Flat ₹75,000 std deduction, no 80C/80D/HRA)
-  const newStdDeduction = 75000;
-  const employerNps80ccd2 = 0; // can be claimed under new regime if employer contributes
+  // 2. New Regime Deductions (Sec 115BAC AY 2026-27: ₹75,000 std deduction + Employer NPS u/s 80CCD(2))
+  const newStdDeduction = rawSalaryVal > 0 ? Math.min(rawSalaryVal, 75000) : 0;
+  const employerNps80ccd2 = effectiveTotals.sec80ccd2 || 0;
   const totalNewDeductions = newStdDeduction + employerNps80ccd2;
+
+  // Regime-aware visibility flags (per Govt AY 2026-27 rules)
+  const isNewRegimeOnly = chosenRegime === "new";
+  const isOldRegimeOnly = chosenRegime === "old";
+  const showOldRegimeFields = !isNewRegimeOnly;
+  const showNewRegimeFields = !isOldRegimeOnly;
 
   // Handle Proof Upload & File Reading
   const handleProofFileSelected = async (e) => {
@@ -486,13 +464,157 @@ export default function TaxDeductionsStep({
           </div>
 
           <h2 style={{ fontSize: "22px", fontWeight: "900", margin: "12px 0 6px", color: "#0f172a" }}>
-            Tax Deductions &amp; Limit-Gap Verification
+            {isNewRegimeOnly
+              ? "New Regime Deductions (Sec 115BAC – AY 2026-27)"
+              : isOldRegimeOnly
+              ? "Old Regime Tax Deductions & Limit-Gap Verification"
+              : "Tax Deductions & Limit-Gap Verification (All Regimes)"}
           </h2>
           <p style={{ fontSize: "13.5px", color: "#475569", margin: 0, maxWidth: "780px" }}>
-            Auto-extract deductions from your uploaded Form 16 / 26AS, attach proofs for external
-            investments, unlock limit-gap savings, and evaluate Old vs New Regime totals.
+            {isNewRegimeOnly
+              ? "Showing only deductions eligible under the Government of India New Tax Regime (Standard Deduction ₹75,000 & Employer NPS u/s 80CCD(2))."
+              : isOldRegimeOnly
+              ? "Showing all Chapter VI-A, Section 16 & Section 24(b) deductions eligible under the Old Tax Regime."
+              : "No regime selected yet — showing all deduction fields from both regimes so you can fill everything and compare."}
           </p>
         </div>
+      </div>
+
+      {/* ── REGIME SELECTION PANEL (GOVT AY 2026-27 RULES) ── */}
+      <div
+        style={{
+          background: "#ffffff",
+          border: "1.5px solid #cbd5e1",
+          borderRadius: "16px",
+          padding: "20px 24px",
+          marginBottom: "22px",
+          boxShadow: "0 2px 10px rgba(0,0,0,0.03)",
+        }}
+      >
+        <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <div>
+            <h4 style={{ fontWeight: "900", fontSize: "16px", color: "#0f172a", margin: 0 }}>
+              Select Tax Regime (AY 2026-27 Govt. Rules)
+            </h4>
+            <div style={{ fontSize: "12.5px", color: "#64748b", marginTop: "2px" }}>
+              Choose a regime to see only its eligible deduction fields — or leave unselected to fill all fields and compare.
+            </div>
+          </div>
+          {setChosenRegime && chosenRegime && (
+            <button
+              type="button"
+              onClick={() => setChosenRegime(null)}
+              style={{
+                background: "#f8fafc",
+                color: "#475569",
+                border: "1px solid #cbd5e1",
+                borderRadius: "8px",
+                padding: "6px 12px",
+                fontSize: "12px",
+                fontWeight: "700",
+                cursor: "pointer",
+              }}
+            >
+              Clear Selection (Show All Fields)
+            </button>
+          )}
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "14px" }}>
+          {/* New Regime Option */}
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => setChosenRegime && setChosenRegime("new")}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setChosenRegime && setChosenRegime("new"); }}
+            style={{
+              background: isNewRegimeOnly ? "#eff6ff" : "#f8fafc",
+              border: isNewRegimeOnly ? "2px solid #0b3d91" : "1.5px solid #e2e8f0",
+              borderRadius: "12px",
+              padding: "16px 18px",
+              cursor: "pointer",
+              transition: "all 0.15s ease",
+            }}
+          >
+            <div className="d-flex justify-content-between align-items-center mb-1">
+              <div className="d-flex align-items-center gap-2">
+                <input
+                  type="radio"
+                  name="tax_regime_choice"
+                  checked={isNewRegimeOnly}
+                  onChange={() => setChosenRegime && setChosenRegime("new")}
+                  style={{ accentColor: "#0b3d91", cursor: "pointer" }}
+                />
+                <span style={{ fontWeight: "900", fontSize: "14.5px", color: "#0f172a" }}>
+                  New Tax Regime (Sec 115BAC)
+                </span>
+              </div>
+              {newTaxLiability !== null && oldTaxLiability !== null && newTaxLiability <= oldTaxLiability && (
+                <span style={{ background: "#dbeafe", color: "#1d4ed8", fontSize: "10.5px", fontWeight: "800", padding: "2px 8px", borderRadius: "999px" }}>
+                  RECOMMENDED
+                </span>
+              )}
+            </div>
+            <div style={{ fontSize: "12px", color: "#475569", marginLeft: "22px", lineHeight: "1.45" }}>
+              Default regime · ₹75,000 Standard Deduction + Employer NPS u/s 80CCD(2). Lower slab rates; 80C/80D/HRA not applicable.
+            </div>
+            {newTaxLiability !== null && (
+              <div style={{ marginLeft: "22px", marginTop: "8px", fontSize: "13px", fontWeight: "800", color: "#0b3d91" }}>
+                Est. Tax: {fmt(newTaxLiability)}
+              </div>
+            )}
+          </div>
+
+          {/* Old Regime Option */}
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => setChosenRegime && setChosenRegime("old")}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setChosenRegime && setChosenRegime("old"); }}
+            style={{
+              background: isOldRegimeOnly ? "#ecfdf5" : "#f8fafc",
+              border: isOldRegimeOnly ? "2px solid #15803d" : "1.5px solid #e2e8f0",
+              borderRadius: "12px",
+              padding: "16px 18px",
+              cursor: "pointer",
+              transition: "all 0.15s ease",
+            }}
+          >
+            <div className="d-flex justify-content-between align-items-center mb-1">
+              <div className="d-flex align-items-center gap-2">
+                <input
+                  type="radio"
+                  name="tax_regime_choice"
+                  checked={isOldRegimeOnly}
+                  onChange={() => setChosenRegime && setChosenRegime("old")}
+                  style={{ accentColor: "#15803d", cursor: "pointer" }}
+                />
+                <span style={{ fontWeight: "900", fontSize: "14.5px", color: "#0f172a" }}>
+                  Old Tax Regime (With Exemptions)
+                </span>
+              </div>
+              {newTaxLiability !== null && oldTaxLiability !== null && oldTaxLiability < newTaxLiability && (
+                <span style={{ background: "#dcfce7", color: "#15803d", fontSize: "10.5px", fontWeight: "800", padding: "2px 8px", borderRadius: "999px" }}>
+                  RECOMMENDED
+                </span>
+              )}
+            </div>
+            <div style={{ fontSize: "12px", color: "#475569", marginLeft: "22px", lineHeight: "1.45" }}>
+              Full Chapter VI-A deductions · ₹50,000 Std Deduction, 80C (₹1.5L), 80D, HRA, NPS 80CCD(1B), Home Loan 24(b) &amp; 80TTA.
+            </div>
+            {oldTaxLiability !== null && (
+              <div style={{ marginLeft: "22px", marginTop: "8px", fontSize: "13px", fontWeight: "800", color: "#15803d" }}>
+                Est. Tax: {fmt(oldTaxLiability)}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {!chosenRegime && (
+          <div style={{ marginTop: "12px", background: "#fffbeb", border: "1px solid #fcd34d", borderRadius: "8px", padding: "8px 12px", fontSize: "12px", color: "#92400e", fontWeight: "600" }}>
+            ⚠️ No regime selected yet — showing all Old &amp; New Regime deduction fields below so you can fill everything and compare.
+          </div>
+        )}
       </div>
 
       {/* ── 1. DOCUMENT UPLOAD (Form 16 & Form 26AS) ── */}
@@ -1020,6 +1142,7 @@ export default function TaxDeductionsStep({
             </div>
           </div>
 
+          {showOldRegimeFields && (
           <div className="d-flex gap-2">
             {!activeOptionalSections.sec80e && (
               <button
@@ -1056,9 +1179,136 @@ export default function TaxDeductionsStep({
               </button>
             )}
           </div>
+          )}
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "18px" }}>
+          {/* ── NEW REGIME ELIGIBLE CARDS (STANDARD DEDUCTION ₹75K & EMPLOYER NPS 80CCD(2)) ── */}
+          {showNewRegimeFields && (
+            <>
+              <div
+                style={{
+                  background: "#fff",
+                  borderRadius: "14px",
+                  border: "1.5px solid #93c5fd",
+                  padding: "20px",
+                  boxShadow: "0 2px 8px rgba(37,99,235,0.05)",
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                }}
+              >
+                <div>
+                  <div className="d-flex justify-content-between align-items-start mb-2">
+                    <div className="d-flex align-items-center gap-2">
+                      <span style={{ fontSize: "20px" }}>🏛️</span>
+                      <div>
+                        <div style={{ fontWeight: "900", fontSize: "15px", color: "#0f172a" }}>
+                          Standard Deduction u/s 16(ia)
+                        </div>
+                        <div style={{ fontSize: "11px", color: "#64748b" }}>New Tax Regime (Sec 115BAC – Budget 2024 / AY 2026-27)</div>
+                      </div>
+                    </div>
+                    <SourceTag source="Auto-Applied" />
+                  </div>
+                  <div
+                    style={{
+                      background: "#eff6ff",
+                      borderRadius: "10px",
+                      padding: "12px 14px",
+                      margin: "12px 0",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: "11px", color: "#1e40af", fontWeight: "700" }}>Eligible Relief</div>
+                      <div style={{ fontSize: "20px", fontWeight: "900", color: "#1d4ed8" }}>
+                        {fmt(newStdDeduction)}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: "right" }}>
+                      <div style={{ fontSize: "11px", color: "#64748b", fontWeight: "700" }}>Statutory Limit</div>
+                      <div style={{ fontSize: "15px", fontWeight: "800", color: "#0f172a" }}>₹75,000</div>
+                    </div>
+                  </div>
+                </div>
+                <div style={{ fontSize: "11px", color: "#64748b", borderTop: "1px solid #e2e8f0", paddingTop: "10px" }}>
+                  Automatically granted to salaried &amp; pension taxpayers under New Tax Regime.
+                </div>
+              </div>
+
+              <div
+                style={{
+                  background: "#fff",
+                  borderRadius: "14px",
+                  border: "1.5px solid #93c5fd",
+                  padding: "20px",
+                  boxShadow: "0 2px 8px rgba(37,99,235,0.05)",
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                }}
+              >
+                <div>
+                  <div className="d-flex justify-content-between align-items-start mb-2">
+                    <div className="d-flex align-items-center gap-2">
+                      <span style={{ fontSize: "20px" }}>🏦</span>
+                      <div>
+                        <div style={{ fontWeight: "900", fontSize: "15px", color: "#0f172a" }}>
+                          Employer NPS Contribution u/s 80CCD(2)
+                        </div>
+                        <div style={{ fontSize: "11px", color: "#64748b" }}>Up to 14% of Basic + DA allowed under New Regime</div>
+                      </div>
+                    </div>
+                    <SourceTag source={employerNps80ccd2 > 0 ? "Manually Added" : "Form16"} />
+                  </div>
+                  <div
+                    style={{
+                      background: "#f8fafc",
+                      borderRadius: "10px",
+                      padding: "12px 14px",
+                      margin: "12px 0",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: "11px", color: "#64748b", fontWeight: "700" }}>Total Claimed</div>
+                      <div style={{ fontSize: "20px", fontWeight: "900", color: "#16a34a" }}>
+                        {fmt(employerNps80ccd2)}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleOpenEditCard("sec80ccd2", "Employer NPS u/s 80CCD(2)", baseFromDoc.sec80ccd2, claimedValues.sec80ccd2)
+                      }
+                      style={{
+                        background: "#eff6ff",
+                        border: "1px solid #bfdbfe",
+                        color: "#1d4ed8",
+                        borderRadius: "8px",
+                        padding: "6px 14px",
+                        fontSize: "12px",
+                        fontWeight: "700",
+                        cursor: "pointer",
+                      }}
+                    >
+                      ✏️ Edit Amount
+                    </button>
+                  </div>
+                </div>
+                <div style={{ fontSize: "11px", color: "#64748b", borderTop: "1px solid #e2e8f0", paddingTop: "10px" }}>
+                  One of the few deductions permitted under both New Tax Regime (Sec 115BAC) and Old Regime.
+                </div>
+              </div>
+            </>
+          )}
+
+          {showOldRegimeFields && (<>
           {/* ── CARD 1: SECTION 80C ── */}
           <div
             style={{
@@ -1768,10 +2018,12 @@ export default function TaxDeductionsStep({
               Reconciled from Bank Accounts (HDFC, SBI, ICICI)
             </div>
           </div>
+          </>)}
         </div>
       </div>
 
       {/* ── 3. ADD INVESTMENTS NOT IN FORM 16 (DEDICATED SECTION) ── */}
+      {showOldRegimeFields && (<>
       <div
         style={{
           background: "#fff",
@@ -2036,6 +2288,7 @@ export default function TaxDeductionsStep({
           )}
         </div>
       </div>
+      </>)}
 
       {/* ── 5. DUAL REGIME SUMMARY (SIDE-BY-SIDE TOTALS) ── */}
       <div
@@ -2060,18 +2313,27 @@ export default function TaxDeductionsStep({
               textTransform: "uppercase",
             }}
           >
-            Step 4 Preview
+            Step 4 Summary
           </span>
           <h3 style={{ fontWeight: "900", color: "#0f172a", marginTop: "8px", marginBottom: "4px", fontSize: "18px" }}>
-            Dual Regime Deductions Summary
+            {isNewRegimeOnly
+              ? "New Regime Deductions Summary"
+              : isOldRegimeOnly
+              ? "Old Regime Deductions Summary"
+              : "Dual Regime Deductions Summary"}
           </h3>
           <p style={{ color: "#64748b", fontSize: "13px", margin: 0 }}>
-            Here is how your deductions will impact both Old and New Tax Regimes in the next step.
+            {isNewRegimeOnly
+              ? "Active New Tax Regime (Sec 115BAC) eligible deductions ready for final review."
+              : isOldRegimeOnly
+              ? "Active Old Tax Regime itemized deductions ready for final review."
+              : "Here is how your deductions will impact both Old and New Tax Regimes."}
           </p>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: "18px" }}>
           {/* OLD REGIME CARD */}
+          {showOldRegimeFields && (
           <div
             style={{
               background: "#f0fdf4",
@@ -2100,12 +2362,14 @@ export default function TaxDeductionsStep({
               Includes ₹{fmt(eligible80C)} (80C) + ₹{fmt(eligible80D)} (80D) + ₹{fmt(effectiveTotals.hra)} (HRA) + ₹{fmt(eligible24B)} (Home Loan)
             </div>
           </div>
+          )}
 
           {/* NEW REGIME CARD */}
+          {showNewRegimeFields && (
           <div
             style={{
-              background: "#f8fafc",
-              border: "2px solid #cbd5e1",
+              background: isNewRegimeOnly ? "#eff6ff" : "#f8fafc",
+              border: isNewRegimeOnly ? "2px solid #93c5fd" : "2px solid #cbd5e1",
               borderRadius: "14px",
               padding: "20px",
             }}
@@ -2114,12 +2378,12 @@ export default function TaxDeductionsStep({
               <span style={{ fontWeight: "900", fontSize: "15px", color: "#0f172a" }}>
                 New Tax Regime Deductions
               </span>
-              <span style={{ background: "#f1f5f9", color: "#475569", fontSize: "10.5px", fontWeight: "800", padding: "2px 8px", borderRadius: "10px" }}>
+              <span style={{ background: isNewRegimeOnly ? "#dbeafe" : "#f1f5f9", color: isNewRegimeOnly ? "#1d4ed8" : "#475569", fontSize: "10.5px", fontWeight: "800", padding: "2px 8px", borderRadius: "10px" }}>
                 SEC 115BAC DEFAULT
               </span>
             </div>
             <div style={{ fontSize: "12px", color: "#64748b", marginBottom: "12px", lineHeight: "1.4" }}>
-              Flat ₹75,000 standard deduction (Budget 2024). Most exemptions &amp; Chapter VI-A deductions are not allowable.
+              ₹75,000 Standard Deduction + Employer NPS u/s 80CCD(2). Other Chapter VI-A deductions are not allowable.
             </div>
 
             <div style={{ fontSize: "30px", fontWeight: "900", color: "#0f172a", marginBottom: "12px" }}>
@@ -2127,9 +2391,10 @@ export default function TaxDeductionsStep({
             </div>
 
             <div style={{ fontSize: "11.5px", color: "#64748b", borderTop: "1px dashed #cbd5e1", paddingTop: "8px" }}>
-              Zero paperwork required. Lower tax slab rates compensate for foregone deductions.
+              Includes {fmt(newStdDeduction)} Standard Deduction + {fmt(employerNps80ccd2)} Employer NPS u/s 80CCD(2).
             </div>
           </div>
+          )}
         </div>
       </div>
 
@@ -2159,25 +2424,31 @@ export default function TaxDeductionsStep({
           }}
         >
           <div className="d-flex align-items-center gap-4 flex-wrap">
-            <div>
-              <div style={{ fontSize: "11px", fontWeight: "800", color: "#64748b", textTransform: "uppercase" }}>
-                Total Deductions (Old Regime)
+            {showOldRegimeFields && (
+              <div>
+                <div style={{ fontSize: "11px", fontWeight: "800", color: "#64748b", textTransform: "uppercase" }}>
+                  Total Deductions (Old Regime)
+                </div>
+                <div style={{ fontSize: "22px", fontWeight: "900", color: "#166534" }}>
+                  {fmt(totalOldDeductions)}
+                </div>
               </div>
-              <div style={{ fontSize: "22px", fontWeight: "900", color: "#166534" }}>
-                {fmt(totalOldDeductions)}
-              </div>
-            </div>
+            )}
 
-            <div style={{ width: "1px", height: "32px", background: "#e2e8f0" }} />
+            {showOldRegimeFields && showNewRegimeFields && (
+              <div style={{ width: "1px", height: "32px", background: "#e2e8f0" }} />
+            )}
 
-            <div>
-              <div style={{ fontSize: "11px", fontWeight: "800", color: "#64748b", textTransform: "uppercase" }}>
-                New Regime Flat Relief
+            {showNewRegimeFields && (
+              <div>
+                <div style={{ fontSize: "11px", fontWeight: "800", color: "#64748b", textTransform: "uppercase" }}>
+                  New Regime Relief (Sec 115BAC)
+                </div>
+                <div style={{ fontSize: "22px", fontWeight: "900", color: "#0f172a" }}>
+                  {fmt(totalNewDeductions)}
+                </div>
               </div>
-              <div style={{ fontSize: "22px", fontWeight: "900", color: "#0f172a" }}>
-                {fmt(totalNewDeductions)}
-              </div>
-            </div>
+            )}
           </div>
 
           <div className="d-flex align-items-center gap-2">
@@ -2192,20 +2463,22 @@ export default function TaxDeductionsStep({
               </CButton>
             )}
 
-            <CButton
-              color="warning"
-              variant="outline"
-              onClick={() => handleOpenAddProof("sec80c")}
-              style={{
-                fontWeight: "800",
-                borderRadius: "10px",
-                padding: "10px 18px",
-                borderColor: "#f59e0b",
-                color: "#b45309",
-              }}
-            >
-              + Add Investment Proof
-            </CButton>
+            {showOldRegimeFields && (
+              <CButton
+                color="warning"
+                variant="outline"
+                onClick={() => handleOpenAddProof("sec80c")}
+                style={{
+                  fontWeight: "800",
+                  borderRadius: "10px",
+                  padding: "10px 18px",
+                  borderColor: "#f59e0b",
+                  color: "#b45309",
+                }}
+              >
+                + Add Investment Proof
+              </CButton>
+            )}
 
             <CButton
               color="primary"

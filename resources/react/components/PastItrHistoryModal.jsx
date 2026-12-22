@@ -125,7 +125,7 @@ export default function PastItrHistoryModal({
               📜 Past Filed ITR Returns &amp; Acknowledgements
             </CModalTitle>
             <div style={{ fontSize: "12px", color: "rgba(255,255,255,0.75)", marginTop: "2px" }}>
-              Taxpayer: <strong>{customerName}</strong> {customerPan ? `(${customerPan})` : ""} · Complete record of Self &amp; CA Filed Returns
+              Taxpayer: <strong>{customerName}</strong> {customerPan ? `(${customerPan})` : ""} · Complete record of Self &amp; Agent Filed Returns
             </div>
           </div>
         </div>
@@ -138,7 +138,7 @@ export default function PastItrHistoryModal({
             {[
               { id: "all", label: "All Returns", count: filings.length },
               { id: "self_filing", label: "💻 Self-Filed Online", count: filings.filter((f) => f.track === "self_filing").length },
-              { id: "hire_ca", label: "👨‍💼 CA Filed", count: filings.filter((f) => f.track === "hire_ca").length },
+              { id: "hire_ca", label: "👨‍💼 Agent Filed", count: filings.filter((f) => f.track === "hire_ca").length },
             ].map((tab) => {
               const isActive = activeTab === tab.id;
               return (
@@ -209,7 +209,7 @@ export default function PastItrHistoryModal({
               No past filed returns found in this view
             </h5>
             <p style={{ fontSize: "13px", color: "#64748B", maxWidth: "460px", margin: "0 auto" }}>
-              Whenever you generate and submit an ITR return on self-filing or complete a filing through your Chartered Accountant, it will be automatically archived here.
+              Whenever you generate and submit an ITR return on self-filing or complete a filing through your Tax Agent, it will be automatically archived here.
             </p>
           </div>
         )}

@@ -56,6 +56,10 @@ use App\Http\Controllers\Api\ITRController;
 Route::post('/auth/register', [AuthController::class, 'register']);
 Route::post('/auth/login', [AuthController::class, 'login']);
 
+// User Guidelines (Publicly available for Landing Page, Self-Filing, Hire-Agent)
+Route::get('/guidelines', [\App\Http\Controllers\Api\GuidelineController::class, 'getPublicGuidelines']);
+Route::get('/guidelines/download', [\App\Http\Controllers\Api\GuidelineController::class, 'downloadPdf']);
+
 // Password Reset (Forgot Password) — Public endpoints
 Route::post('/auth/forgot-password', [\App\Http\Controllers\Api\ForgotPasswordController::class, 'sendResetLink']);
 Route::post('/auth/reset-password', [\App\Http\Controllers\Api\ForgotPasswordController::class, 'resetPassword']);
@@ -72,6 +76,9 @@ Route::post('/payment/verify', [\App\Http\Controllers\Api\PaymentController::cla
 Route::get('/payment/status', [\App\Http\Controllers\Api\PaymentController::class, 'checkStatus']);
 Route::get('/payment/coupons', [\App\Http\Controllers\Api\PaymentController::class, 'getActiveCoupons']);
 Route::post('/payment/validate-coupon', [\App\Http\Controllers\Api\PaymentController::class, 'validateCoupon']);
+Route::get('/payment/invoice', [\App\Http\Controllers\Api\PaymentController::class, 'getInvoice']);
+Route::get('/payments/{id}/invoice', [\App\Http\Controllers\Api\PaymentController::class, 'getInvoice']);
+Route::post('/payment/save-invoice-to-vault', [\App\Http\Controllers\Api\PaymentController::class, 'saveInvoiceToVault']);
 
 // Authenticated (Sanctum token)
 Route::middleware('auth:sanctum')->group(function () {
@@ -92,6 +99,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/ais/connections/{connection}/status', [AisConnectionController::class, 'checkStatus']);
     Route::post('/ais/connections/{connection}/fetch', [AisConnectionController::class, 'fetchData']);
 
+    // Finhub real-time AIS, 26AS & ITR API flow (create-client -> download-ais / download-26as / download-itr)
+    Route::post('/ais/create-client', [AisConnectionController::class, 'createClient']);
+    Route::post('/ais/download-ais', [AisConnectionController::class, 'downloadAis']);
+    Route::post('/ais/download-26as', [AisConnectionController::class, 'download26As']);
+    Route::post('/ais/download-itr', [AisConnectionController::class, 'downloadItr']);
+
     Route::get('/dashboard/summary', [DashboardController::class, 'summary']);
 
     Route::get('/documents', [DocumentController::class, 'index']);
@@ -100,6 +113,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/documents/{document}/download', [DocumentController::class, 'download']);
     Route::delete('/documents/{document}', [DocumentController::class, 'destroy']);
     Route::get('/admin/clients/{id}/vault', [DocumentController::class, 'clientVault']);
+    Route::get('/admin/vault', [DocumentController::class, 'adminAllVault']);
 
     Route::get('/form16', [Form16Controller::class, 'index']);
     Route::post('/form16', [Form16Controller::class, 'store']);
@@ -159,6 +173,9 @@ Route::post('/agent-requests/{id}/demo-client-approve', [\App\Http\Controllers\A
     // CA Staff Management CRUD endpoints (Admin)
     Route::apiResource('/admin/employees', \App\Http\Controllers\Api\EmployeeController::class);
 
+    // Enterprise Employee Filing Audit Trail & Compliance Activity Log
+    Route::get('/admin/audit-trail', [\App\Http\Controllers\Api\AgentRequestController::class, 'adminAuditTrail']);
+
     // Audit logs viewer endpoint
     Route::get('/admin/audit-logs', function (Request $request) {
         $logs = \DB::table('audit_logs')
@@ -199,6 +216,11 @@ Route::post('/agent-requests/{id}/demo-client-approve', [\App\Http\Controllers\A
     Route::post('/notifications/read-all', [\App\Http\Controllers\Api\NotificationController::class, 'markAllAsRead']);
     Route::post('/notifications/{id}/dismiss', [\App\Http\Controllers\Api\NotificationController::class, 'dismiss']);
     Route::post('/notifications/seed-sample', [\App\Http\Controllers\Api\NotificationController::class, 'seedSampleReminders']);
+
+    // --- USER GUIDELINES MANAGEMENT (Admin & CA Staff) ---
+    Route::get('/admin/guidelines', [\App\Http\Controllers\Api\GuidelineController::class, 'adminGetGuidelines']);
+    Route::post('/admin/guidelines', [\App\Http\Controllers\Api\GuidelineController::class, 'adminUpdateGuidelines']);
+    Route::post('/admin/guidelines/upload-pdf', [\App\Http\Controllers\Api\GuidelineController::class, 'adminUploadPdf']);
 });
 
 

@@ -80,7 +80,7 @@ export default function Footer() {
             <p style={{ fontSize: "13.5px", lineHeight: "1.7", color: "#94A3B8", maxWidth: "340px", margin: "0 0 16px" }}>
               <strong>TiQTAX Technologies Private Limited</strong>
               <br />
-              India’s dedicated tax filing platform offering guided self-filing, automated document reconciliation, and verified Chartered Accountant assistance.
+              India’s dedicated tax filing platform offering guided self-filing, automated document reconciliation, and verified Tax Agent assistance.
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "12.5px", color: "#CBD5E1" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -110,6 +110,11 @@ export default function Footer() {
                 <Link to="/how-it-works" style={{ color: "#94A3B8", textDecoration: "none" }}>How It Works</Link>
               </li>
               <li>
+                <Link to="/user-guidelines" style={{ color: "#38BDF8", fontWeight: "700", textDecoration: "none" }}>
+                  📖 User Guidelines 
+                </Link>
+              </li>
+              <li>
                 <Link to="/agent/hire" style={{ color: "#94A3B8", textDecoration: "none" }}>Hire a Tax Expert</Link>
               </li>
               <li>
@@ -117,7 +122,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link to="/ca-login" style={{ color: "#A78BFA", fontWeight: "600", textDecoration: "none" }}>
-                  CA Firm Workspace
+                  Tax Agent Workspace
                 </Link>
               </li>
             </ul>
@@ -209,6 +214,7 @@ export default function Footer() {
             &copy; {currentYear} TiQTAX Technologies Pvt. Ltd. All rights reserved.
           </div>
           <div className="footer-legal-links" style={{ display: "flex", gap: "20px" }}>
+            <Link to="/user-guidelines" style={{ color: "#38BDF8", fontWeight: "700", textDecoration: "none" }}>User Guidelines</Link>
             <Link to="/login" style={{ color: "#94A3B8", textDecoration: "none" }}>Privacy Policy</Link>
             <Link to="/login" style={{ color: "#94A3B8", textDecoration: "none" }}>Terms &amp; Conditions</Link>
             <Link to="/login" style={{ color: "#94A3B8", textDecoration: "none" }}>Refund Policy</Link>

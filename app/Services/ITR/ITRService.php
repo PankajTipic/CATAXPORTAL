@@ -1117,82 +1117,185 @@ class ITRService
 }
 
     /**
-     * Authenticate customer with PAN + Password and fetch AIS, TDS, 26AS & Form 16 data.
-     * ZERO PASSWORD STORAGE: The government portal password is never written to DB or logs.
+     * Authenticate customer with username + password via Finhub create-client API,
+     * then pass the returned clientId + financialYear to download-ais.
+     * ZERO PASSWORD STORAGE: The portal password is never written to DB or logs.
      */
-    public function loginAndFetchData(string $pan, string $password, string $assessmentYear = '2026-27'): array
+    public function loginAndFetchData(string $username, string $password, string $financialYear = '2022-23'): array
     {
-        $pan = strtoupper(trim($pan));
+        $username = trim($username);
 
-        // 1. Check registration via odd/even digit rule
-        $regCheck = $this->checkRegistration($pan);
-        if (!$regCheck['registeredOnPortal']) {
-            return [
-                'status' => 'not_registered',
-                'message' => "PAN {$pan} is not registered on the Income Tax e-Filing portal. Please register your account first.",
-                'pan' => $pan,
-            ];
-        }
-
-        // 2. Validate password (Mock Rule: Test@1234 or any 4+ char password succeeds for mock testing)
-        if (empty($password) || strlen($password) < 4) {
+        if (empty($username) || empty($password)) {
             return [
                 'status' => 'invalid_credentials',
-                'message' => 'Please enter a valid portal password (minimum 4 characters).',
+                'message' => 'Please enter both username and password.',
             ];
         }
 
-        // 3. Find or create local User & TaxProfile with secure local random key (NEVER saving portal password)
-        $taxProfile = TaxProfile::where('pan', $pan)->first();
+        // 1. Call Finhub /v1/create-client to authenticate & get clientId
+        $aisProvider = new \App\Services\AIS\RealAISProvider();
+        $clientRes = $aisProvider->createClient($username, $password);
+        $clientData = $clientRes['data'] ?? [];
+
+        if (! $clientRes['ok'] || empty($clientData['clientId'])) {
+            return [
+                'status' => 'invalid_credentials',
+                'message' => $clientData['error'] ?? $clientData['message'] ?? 'Authentication failed.',
+                'create_client_response' => $clientData,
+            ];
+        }
+
+        $clientId = $clientData['clientId'];
+
+        // 2. Call Finhub /v1/download-ais with clientId + financialYear
+        $aisRes = $aisProvider->downloadAis($clientId, $financialYear);
+        $aisPayload = $aisRes['data'] ?? [];
+        $aisJson = $aisPayload['ais_json'] ?? null;
+
+        // 2B. Call Finhub /v1/download-26as with clientId
+        $res26as = $aisProvider->download26As($clientId);
+        $payload26as = $res26as['data'] ?? [];
+
+        // 2C. Call Finhub /v1/download-itr with clientId
+        $resItr = $aisProvider->downloadItr($clientId);
+        $payloadItr = $resItr['data'] ?? [];
+        $parsedAis = is_array($aisJson)
+            ? \App\Services\AIS\RealAISProvider::parseAisJsonToStructured($aisJson)
+            : null;
+        $genInfo = $parsedAis['general_information'] ?? [];
+
+        // Use panNo from AIS JSON / response if available, otherwise derive a safe local identifier
+        $resolvedPan = ! empty($genInfo['permanent_account_number_pan'])
+            ? strtoupper(trim((string) $genInfo['permanent_account_number_pan']))
+            : (! empty($aisPayload['panNo'])
+                ? strtoupper(trim((string) $aisPayload['panNo']))
+                : (preg_match('/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/i', $username) ? strtoupper($username) : 'ABCDE1234F'));
+
+        // 3. Find or create local User & TaxProfile (NEVER saving portal password)
+        $safeSlug = preg_replace('/[^a-z0-9._-]/i', '_', strtolower($username));
+        $taxProfile = TaxProfile::where('pan', $resolvedPan)->first();
         $user = $taxProfile ? $taxProfile->user : null;
 
-        if (!$user) {
-            $mockEmail = strtolower($pan) . '@taxpayer.local';
+        if (! $user) {
+            $localEmail = ! empty($genInfo['e_mail_address'])
+                ? strtolower(trim((string) $genInfo['e_mail_address']))
+                : ($safeSlug . '@taxpayer.local');
+            $rawPhone = preg_replace('/\D+/', '', trim((string) ($genInfo['mobile_number'] ?? '')));
+            $cleanPhone = $rawPhone !== '' ? substr($rawPhone, -15) : '9876543210';
+            $cleanName = trim((string) ($genInfo['name_of_assessee'] ?? '')) ?: ('Taxpayer (' . $username . ')');
+
             $user = User::firstOrCreate(
-                ['email' => $mockEmail],
+                ['email' => $localEmail],
                 [
-                    'name' => 'Taxpayer (' . $pan . ')',
-                    'phone' => '9876543210',
-                    'password' => Hash::make(Str::random(32)), // Random hash, zero password storage!
+                    'name' => $cleanName,
+                    'phone' => $cleanPhone,
+                    'password' => Hash::make(Str::random(32)),
                     'role' => 'customer',
                 ]
             );
 
-            if (!$taxProfile) {
-                $taxProfile = TaxProfile::create([
-                    'user_id' => $user->id,
-                    'pan' => $pan,
-                    'date_of_birth' => '1988-06-15',
-                    'assessee_type' => 'individual',
-                    'city' => 'Mumbai',
-                    'state' => 'Maharashtra',
-                    'pincode' => '400001',
-                    'aadhaar_last4' => '8921',
-                ]);
+            $rawDob = trim((string) ($genInfo['date_of_birth'] ?? ''));
+            $parsedDob = null;
+            if (preg_match('/^(\d{2})\/(\d{2})\/(\d{4})$/', $rawDob, $dm)) {
+                $parsedDob = "{$dm[3]}-{$dm[2]}-{$dm[1]}";
+            } elseif (preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawDob)) {
+                $parsedDob = $rawDob;
             }
+            $rawAddr = trim((string) ($genInfo['address'] ?? ''));
+            $pinMatch = [];
+            preg_match('/\b(\d{6})\b/', $rawAddr, $pinMatch);
+            $cleanPin = $pinMatch[1] ?? null;
+            $rawAadhaar = preg_replace('/\D+/', '', (string) ($genInfo['aadhaar_number'] ?? ''));
+            $aadhaarLast4 = strlen($rawAadhaar) >= 4 ? substr($rawAadhaar, -4) : null;
+
+            $taxProfile = TaxProfile::updateOrCreate(
+                ['user_id' => $user->id],
+                array_filter([
+                    'pan' => $resolvedPan,
+                    'date_of_birth' => $parsedDob,
+                    'assessee_type' => 'individual',
+                    'address_line1' => $rawAddr ?: null,
+                    'pincode' => $cleanPin,
+                    'aadhaar_last4' => $aadhaarLast4,
+                ], fn ($v) => $v !== null)
+            );
+        } else {
+            $dirty = false;
+            if (! empty($genInfo['name_of_assessee'])) {
+                $user->name = trim((string) $genInfo['name_of_assessee']);
+                $dirty = true;
+            }
+            if (! empty($genInfo['mobile_number'])) {
+                $rawPhone = preg_replace('/\D+/', '', trim((string) $genInfo['mobile_number']));
+                if ($rawPhone !== '') {
+                    $user->phone = substr($rawPhone, -15);
+                    $dirty = true;
+                }
+            }
+            if ($dirty) {
+                $user->save();
+            }
+
+            $rawDob = trim((string) ($genInfo['date_of_birth'] ?? ''));
+            $parsedDob = null;
+            if (preg_match('/^(\d{2})\/(\d{2})\/(\d{4})$/', $rawDob, $dm)) {
+                $parsedDob = "{$dm[3]}-{$dm[2]}-{$dm[1]}";
+            } elseif (preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawDob)) {
+                $parsedDob = $rawDob;
+            }
+            $rawAddr = trim((string) ($genInfo['address'] ?? ''));
+            $pinMatch = [];
+            preg_match('/\b(\d{6})\b/', $rawAddr, $pinMatch);
+            $cleanPin = $pinMatch[1] ?? null;
+            $rawAadhaar = preg_replace('/\D+/', '', (string) ($genInfo['aadhaar_number'] ?? ''));
+            $aadhaarLast4 = strlen($rawAadhaar) >= 4 ? substr($rawAadhaar, -4) : null;
+
+            $taxProfile = TaxProfile::updateOrCreate(
+                ['user_id' => $user->id],
+                array_filter([
+                    'pan' => $resolvedPan,
+                    'date_of_birth' => $parsedDob,
+                    'address_line1' => $rawAddr ?: null,
+                    'pincode' => $cleanPin,
+                    'aadhaar_last4' => $aadhaarLast4,
+                ], fn ($v) => $v !== null)
+            );
         }
 
         // Generate Sanctum auth token for frontend session
         $token = $user->createToken('itr-portal-token')->plainTextToken;
 
-        // 4. Generate & Store Comprehensive AIS Data
+        // 4. Store AisConnection with Finhub clientId & AisDataSnapshot with real-time response
         $connection = \App\Models\AisConnection::updateOrCreate(
-            ['user_id' => $user->id, 'assessment_year' => $assessmentYear],
+            ['user_id' => $user->id, 'assessment_year' => $financialYear],
             [
-                'provider' => 'it_portal_direct',
+                'provider' => 'finhub',
                 'status' => 'connected',
-                'connection_reference' => 'ITP-' . Str::upper(Str::random(12)),
+                'connection_reference' => $clientId,
                 'connected_at' => now(),
-                'expires_at' => now()->addDays(30),
+                'expires_at' => now()->addHours(1),
             ]
         );
 
-        $aisData = $this->generateMockAisData($pan, $assessmentYear);
-        $form26asData = $this->generateMock26ASData($pan, $assessmentYear);
-        $form16Data = $this->generateMockForm16Data($user, $pan, $assessmentYear);
+        $aisData = $parsedAis ? [
+            'has_real_ais_json' => true,
+            'ais_json' => $aisJson,
+            'general_information' => $parsedAis['general_information'],
+            'sections' => $parsedAis['sections'],
+            'salary_data' => $parsedAis['salary_data'],
+            'tds_data' => $parsedAis['tds_data'],
+            'interest_income_data' => $parsedAis['interest_income_data'],
+            'dividend_data' => $parsedAis['dividend_data'],
+            'capital_gains_data' => $parsedAis['capital_gains_data'],
+            'capital_gains_summary' => $parsedAis['capital_gains_summary'],
+            'other_income_data' => $parsedAis['other_income_data'],
+            'sft_data' => $parsedAis['sft_data'],
+        ] : $this->generateMockAisData($resolvedPan, $financialYear);
+        $form26asData = $parsedAis ? ['part_a_tds_salary' => [], 'tds_salary' => [], 'tds_other' => [], 'tcs' => [], 'advance_tax' => []] : $this->generateMock26ASData($resolvedPan, $financialYear);
+        $form16Data = $parsedAis ? null : $this->generateMockForm16Data($user, $resolvedPan, $financialYear);
 
-        $snapshot = AisDataSnapshot::updateOrCreate(
-            ['user_id' => $user->id, 'assessment_year' => $assessmentYear],
+        AisDataSnapshot::updateOrCreate(
+            ['user_id' => $user->id, 'assessment_year' => $financialYear],
             [
                 'ais_connection_id' => $connection->id,
                 'salary_data' => $aisData['salary_data'],
@@ -1204,6 +1307,11 @@ class ITRService
                     'ais' => $aisData,
                     'form26as' => $form26asData,
                     'form16' => $form16Data,
+                    'finhub_client' => $clientData,
+                    'finhub_ais' => $aisPayload,
+                    'finhub_ais_json' => $aisJson,
+                    'finhub_26as' => $payload26as,
+                    'finhub_itr' => $payloadItr,
                 ],
                 'fetched_at' => now(),
             ]
@@ -1211,22 +1319,32 @@ class ITRService
 
         return [
             'status' => 'success',
-            'message' => 'Successfully connected to Income Tax portal! AIS, TDS, 26AS, and Form 16 data synchronized.',
+            'message' => $clientData['message'] ?? 'Authentication successful',
+            'clientId' => $clientId,
+            'create_client_response' => $clientData,
+            'ais_response' => $aisPayload,
+            'ais_success' => $aisRes['ok'],
+            'form26as_response' => $payload26as,
+            'form26as_success' => $res26as['ok'],
+            'itr_response' => $payloadItr,
+            'itr_success' => $resItr['ok'],
             'token' => $token,
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
                 'phone' => $user->phone,
-                'pan' => $pan,
+                'pan' => $resolvedPan,
+                'username' => $username,
                 'dob' => $taxProfile->date_of_birth ? $taxProfile->date_of_birth->format('Y-m-d') : '1988-06-15',
             ],
-            'assessment_year' => $assessmentYear,
+            'assessment_year' => $financialYear,
+            'financial_year' => $financialYear,
             'tax_data' => [
-                'ais' => $aisData,
-                'form26as' => $form26asData,
+                'ais' => array_merge($aisData, ['finhub_ais' => $aisPayload]),
+                'form26as' => array_merge($form26asData, ['finhub_26as' => $payload26as]),
                 'form16' => $form16Data,
-                'summary' => $this->computeTaxSummary($aisData, $form16Data),
+                'summary' => $this->computeTaxSummary($aisData, $form16Data ?? []),
             ],
         ];
     }
@@ -1466,7 +1584,10 @@ class ITRService
     {
         $snapshot = AisDataSnapshot::where('user_id', $user->id)
             ->where('assessment_year', $assessmentYear)
-            ->first();
+            ->first()
+            ?? AisDataSnapshot::where('user_id', $user->id)
+                ->latest('fetched_at')
+                ->first();
 
         $form16 = Form16Entry::where('user_id', $user->id)
             ->where('assessment_year', $assessmentYear)
@@ -1482,11 +1603,12 @@ class ITRService
 
         if ($isTestBlankUser) {
             $ais = [
-                'salary_data' => [],
-                'tds_data' => [],
-                'interest_income_data' => [],
-                'other_income_data' => [],
-                'sft_data' => [],
+                'salary_data' => $snapshot?->salary_data ?? [],
+                'tds_data' => $snapshot?->tds_data ?? [],
+                'interest_income_data' => $snapshot?->interest_income_data ?? [],
+                'other_income_data' => $snapshot?->other_income_data ?? [],
+                'sft_data' => $snapshot?->sft_data ?? [],
+                'finhub_ais' => $snapshot?->raw_response['finhub_ais'] ?? null,
             ];
             $form26as = [
                 'tds_salary' => [],
@@ -1528,15 +1650,52 @@ class ITRService
             ];
         }
 
-        $ais = $snapshot ? [
-            'salary_data' => $snapshot->salary_data ?? [],
-            'tds_data' => $snapshot->tds_data ?? [],
-            'interest_income_data' => $snapshot->interest_income_data ?? [],
-            'other_income_data' => $snapshot->other_income_data ?? [],
-            'sft_data' => $snapshot->sft_data ?? [],
-        ] : $this->generateMockAisData($taxProfile?->pan ?? 'ABCDE1234F', $assessmentYear);
+        $aisJson = $snapshot?->raw_response['finhub_ais_json'] ?? ($snapshot?->raw_response['finhub_ais']['ais_json'] ?? null);
+        $reParsedAis = (is_array($aisJson) && empty($snapshot?->raw_response['ais']['capital_gains_summary']))
+            ? \App\Services\AIS\RealAISProvider::parseAisJsonToStructured($aisJson)
+            : null;
 
-        $form26as = $snapshot ? ($snapshot->raw_response['form26as'] ?? $this->generateMock26ASData($taxProfile?->pan ?? 'ABCDE1234F', $assessmentYear)) : $this->generateMock26ASData($taxProfile?->pan ?? 'ABCDE1234F', $assessmentYear);
+        if ($snapshot && $reParsedAis) {
+            $rawResp = $snapshot->raw_response ?? [];
+            $rawResp['ais'] = array_merge($rawResp['ais'] ?? [], $reParsedAis);
+            $snapshot->salary_data = $reParsedAis['salary_data'];
+            $snapshot->tds_data = $reParsedAis['tds_data'];
+            $snapshot->interest_income_data = $reParsedAis['interest_income_data'];
+            $snapshot->other_income_data = $reParsedAis['other_income_data'];
+            $snapshot->sft_data = $reParsedAis['sft_data'];
+            $snapshot->raw_response = $rawResp;
+            $snapshot->save();
+        }
+
+        $ais = $snapshot ? [
+            'salary_data' => $reParsedAis['salary_data'] ?? ($snapshot->salary_data ?? []),
+            'tds_data' => $reParsedAis['tds_data'] ?? ($snapshot->tds_data ?? []),
+            'interest_income_data' => $reParsedAis['interest_income_data'] ?? ($snapshot->interest_income_data ?? []),
+            'dividend_data' => $reParsedAis['dividend_data'] ?? ($snapshot->raw_response['ais']['dividend_data'] ?? []),
+            'capital_gains_data' => $reParsedAis['capital_gains_data'] ?? ($snapshot->raw_response['ais']['capital_gains_data'] ?? []),
+            'capital_gains_summary' => $reParsedAis['capital_gains_summary'] ?? ($snapshot->raw_response['ais']['capital_gains_summary'] ?? null),
+            'other_income_data' => $reParsedAis['other_income_data'] ?? ($snapshot->other_income_data ?? []),
+            'sft_data' => $reParsedAis['sft_data'] ?? ($snapshot->sft_data ?? []),
+            'finhub_ais' => $snapshot->raw_response['finhub_ais'] ?? null,
+            'ais_json' => $aisJson,
+            'has_real_ais_json' => ! empty($aisJson),
+        ] : [
+            'salary_data' => [],
+            'tds_data' => [],
+            'interest_income_data' => [],
+            'dividend_data' => [],
+            'capital_gains_data' => [],
+            'other_income_data' => [],
+            'sft_data' => [],
+            'finhub_ais' => null,
+            'ais_json' => null,
+            'has_real_ais_json' => false,
+        ];
+
+        $form26as = $snapshot ? ($snapshot->raw_response['form26as'] ?? []) : [];
+        if ($snapshot && ! empty($snapshot->raw_response['finhub_26as'])) {
+            $form26as['finhub_26as'] = $snapshot->raw_response['finhub_26as'];
+        }
 
         $form16Data = $form16 ? [
             'employer_name' => $form16->employer_name,
@@ -1548,22 +1707,23 @@ class ITRService
             'total_tds' => $form16->total_tds,
             'deduction_80c' => $form16->deduction_80c,
             'deduction_80d' => $form16->deduction_80d,
-        ] : $this->generateMockForm16Data($user, $taxProfile?->pan ?? 'ABCDE1234F', $assessmentYear);
+        ] : null;
 
         return [
             'taxpayer' => [
                 'name' => $user->name,
                 'email' => $user->email,
                 'phone' => $user->phone,
-                'pan' => $taxProfile?->pan ?? 'ABCDE1234F',
-                'dob' => $taxProfile?->date_of_birth?->format('Y-m-d') ?? '1988-06-15',
+                'pan' => $taxProfile?->pan ?? '',
+                'dob' => $taxProfile?->date_of_birth?->format('Y-m-d') ?? null,
             ],
             'assessment_year' => $assessmentYear,
-            'is_empty_user' => false,
+            'is_empty_user' => ! $snapshot && ! $form16,
             'ais' => $ais,
             'form26as' => $form26as,
+            'finhub_itr' => $snapshot?->raw_response['finhub_itr'] ?? null,
             'form16' => $form16Data,
-            'summary' => $this->computeTaxSummary($ais, $form16Data),
+            'summary' => $this->computeTaxSummary($ais, $form16Data ?? []),
             'latest_filing' => $latestFiling,
         ];
     }

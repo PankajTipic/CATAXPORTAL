@@ -229,11 +229,11 @@ class ItdNoticeController extends Controller
 
         if ($notice->status === 'under_ca_review' || $notice->assigned_ca_id) {
             $auditTrail[] = [
-                'event' => 'Assigned to CA Legal Specialist for Review',
+                'event' => 'Assigned to Tax Agent Legal Specialist for Review',
                 'timestamp' => $notice->updated_at ? $notice->updated_at->format('Y-m-d H:i:s') : '2026-09-20 14:15:00',
-                'actor' => 'Assessee / CA Desk',
+                'actor' => 'Assessee / Tax Agent Desk',
                 'type' => 'ca_assignment',
-                'badge' => 'CA REVIEW',
+                'badge' => 'AGENT REVIEW',
             ];
         }
 
@@ -251,7 +251,7 @@ class ItdNoticeController extends Controller
             $auditTrail[] = [
                 'event' => 'Notice Concluded / Resolved',
                 'timestamp' => $notice->updated_at ? $notice->updated_at->format('Y-m-d H:i:s') : now()->format('Y-m-d H:i:s'),
-                'actor' => 'CPC Bengaluru / CA Final Sign-off',
+                'actor' => 'CPC Bengaluru / Tax Agent Final Sign-off',
                 'type' => 'resolved',
                 'badge' => 'RESOLVED',
             ];
@@ -323,7 +323,7 @@ class ItdNoticeController extends Controller
             return response()->json([
                 'status' => 'unverified',
                 'verified' => false,
-                'message' => '⚠️ Could not verify — Notice DIN not found in Income Tax Department central repository. Contact your CA immediately.',
+                'message' => '⚠️ Could not verify — Notice DIN not found in Income Tax Department central repository. Contact your Tax Agent immediately.',
                 'din' => $din,
             ]);
         }
@@ -346,7 +346,7 @@ class ItdNoticeController extends Controller
         return response()->json([
             'status' => 'unverified',
             'verified' => false,
-            'message' => '⚠️ Could not verify — Contact your CA immediately to prevent unauthorized communications.',
+            'message' => '⚠️ Could not verify — Contact your Tax Agent immediately to prevent unauthorized communications.',
             'din' => $din,
         ]);
     }
@@ -450,7 +450,7 @@ class ItdNoticeController extends Controller
             if (!$hasAck && !$hasCaSignoff) {
                 return response()->json([
                     'status' => 'compliance_error',
-                    'message' => 'Statutory Compliance Rule: Cannot mark notice as "Resolved" without either a verified portal E-Response Acknowledgement Number or an explicit CA sign-off.',
+                    'message' => 'Statutory Compliance Rule: Cannot mark notice as "Resolved" without either a verified portal E-Response Acknowledgement Number or an explicit Tax Agent sign-off.',
                 ], 422);
             }
         }

@@ -18,11 +18,11 @@ export default function HireExpertsBento() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("salaried");
 
-  // Verified CA profiles data representing TiQTAX ICAI Partner Network
+  // Verified Tax Agent profiles data representing TiQTAX Partner Network
   const specialists = {
     salaried: {
-      name: "CA Nikhil Desai, FCA",
-      role: "Senior Tax Partner & Ex-Big4",
+      name: "Nikhil Desai",
+      role: "Senior Tax Agent & Ex-Big4",
       experience: "10+ Yrs Exp.",
       filings: "1,450+ Returns",
       rating: "4.96",
@@ -31,8 +31,8 @@ export default function HireExpertsBento() {
       turnaround: "Assigned in < 45 Mins",
     },
     traders: {
-      name: "CA Pooja Singhania, FCA",
-      role: "Capital Markets & F&O Lead",
+      name: "Pooja Singhania",
+      role: "Capital Markets & F&O Tax Agent",
       experience: "8+ Yrs Exp.",
       filings: "1,120+ Returns",
       rating: "4.94",
@@ -41,8 +41,8 @@ export default function HireExpertsBento() {
       turnaround: "Assigned in < 60 Mins",
     },
     freelancers: {
-      name: "CA Vikram Kulkarni, FCA",
-      role: "Professionals & 44ADA Lead",
+      name: "Vikram Kulkarni",
+      role: "Professionals & 44ADA Tax Agent",
       experience: "12+ Yrs Exp.",
       filings: "1,890+ Returns",
       rating: "4.98",
@@ -58,8 +58,8 @@ export default function HireExpertsBento() {
   const steps = [
     {
       num: "01",
-      title: "Smart CA Matching (< 60 Mins)",
-      desc: "Paired with a certified ICAI Fellow CA specialized in your income type.",
+      title: "Smart Tax Agent Matching (< 60 Mins)",
+      desc: "Paired with a certified Tax Agent specialized in your income type.",
       badge: "< 60 Min Match",
       icon: <Zap size={15} color="#FB923C" />,
       color: "#FB923C",
@@ -77,7 +77,7 @@ export default function HireExpertsBento() {
     {
       num: "03",
       title: "Draft Review & Approval",
-      desc: "Review your itemized computation sheet with your CA via call/chat before filing.",
+      desc: "Review your itemized computation sheet with your Tax Agent via call/chat before filing.",
       badge: "100% Client Consent",
       icon: <FileText size={15} color="#A78BFA" />,
       color: "#A78BFA",
@@ -98,8 +98,8 @@ export default function HireExpertsBento() {
   const trustMetrics = [
     {
       metric: "< 60 Min",
-      label: "Average CA Match",
-      sub: "Dedicated senior CA assigned",
+      label: "Average Tax Agent Match",
+      sub: "Dedicated senior Tax Agent assigned",
       icon: <Clock size={16} color="#FB923C" />,
       accent: "#FB923C",
       bg: "#FFF7ED",
@@ -163,7 +163,7 @@ export default function HireExpertsBento() {
                 letterSpacing: "0.8px",
               }}
             >
-              TiQTAX CA Concierge
+              TiQTAX Tax Agent Concierge
             </span>
           </div>
 
@@ -176,7 +176,7 @@ export default function HireExpertsBento() {
               margin: "0 0 10px",
             }}
           >
-            Hire a Dedicated Chartered Accountant to File Your ITR{" "}
+            Hire a Dedicated Tax Agent to File Your ITR{" "}
             <span
               className="tiqtax-gradient-text"
               style={{
@@ -257,7 +257,7 @@ export default function HireExpertsBento() {
                 End-to-End Filing Managed by Your Expert
               </div>
               <div style={{ fontSize: "13px", color: "#64748B", marginBottom: "18px", lineHeight: "1.4" }}>
-                Upload your basic documents once. Your assigned CA handles every calculation, review, and filing step.
+                Upload your basic documents once. Your assigned Tax Agent handles every calculation, review, and filing step.
               </div>
 
               {/* 4 Compact Step Rows */}
@@ -335,7 +335,7 @@ export default function HireExpertsBento() {
             >
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <PhoneCall size={14} color="#A78BFA" />
-                <span>Direct phone &amp; chat consultation with your assigned CA</span>
+                <span>Direct phone &amp; chat consultation with your assigned Tax Agent</span>
               </div>
               <span style={{ fontWeight: "700", color: "#A78BFA" }}>Included Free</span>
             </div>
@@ -371,7 +371,7 @@ export default function HireExpertsBento() {
                     }}
                   />
                   <span style={{ fontSize: "12px", fontWeight: "700", color: "#0E1B2E" }}>
-                    Verified ICAI Network
+                    Verified Partner Network
                   </span>
                 </div>
 
@@ -465,7 +465,7 @@ export default function HireExpertsBento() {
                           textAlign: "center",
                         }}
                       >
-                        ICAI Certified
+                        Verified Agent
                       </div>
                     </div>
 
@@ -562,7 +562,7 @@ export default function HireExpertsBento() {
                 boxShadow: "0 4px 12px rgba(251, 146, 60, 0.22)",
               }}
             >
-              Get Assigned to a Dedicated CA <ArrowRight size={15} />
+              Get Assigned to a Dedicated Tax Agent <ArrowRight size={15} />
             </motion.button>
           </div>
         </div>
@@ -635,7 +635,7 @@ export default function HireExpertsBento() {
         >
           <div>
             <div style={{ fontSize: "16px", fontWeight: "800", color: "#FFFFFF", marginBottom: "4px" }}>
-              Ready to Hand Off Your Taxes to a Professional CA?
+              Ready to Hand Off Your Taxes to a Professional Tax Agent?
             </div>
             <div style={{ fontSize: "13px", color: "#94A3B8" }}>
               Transparent pricing starting at just ₹999 with 100% calculation accuracy guarantee.
@@ -662,7 +662,7 @@ export default function HireExpertsBento() {
               whiteSpace: "nowrap",
             }}
           >
-            Hire a CA Now <ArrowRight size={15} />
+            Hire a Tax Agent Now <ArrowRight size={15} />
           </motion.button>
         </div>
 

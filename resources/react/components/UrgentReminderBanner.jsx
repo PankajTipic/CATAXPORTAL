@@ -47,7 +47,7 @@ export default function UrgentReminderBanner({ track: propTrack }) {
   const isOverdue = urgentItem.is_overdue;
 
   const getTrackLabel = () => {
-    if (urgentItem.track === "hire_ca") return "CA CASE ACTION";
+    if (urgentItem.track === "hire_ca") return "TAX AGENT ACTION";
     if (urgentItem.track === "self") return "SELF FILING ALERT";
     return "GOVT NOTICE";
   };

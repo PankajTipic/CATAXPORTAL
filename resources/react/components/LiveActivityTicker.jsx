@@ -18,7 +18,7 @@ export default function LiveActivityTicker() {
     },
     {
       icon: <Clock size={14} color="#FF1493" />,
-      text: "🧑‍💼 Instant Match: Senior Chartered Accountant assigned to Rohan K. (Mumbai)",
+      text: "🧑‍💼 Instant Match: Senior Tax Agent assigned to Rohan K. (Mumbai)",
       highlight: "Assigned in 14 mins",
     },
     {

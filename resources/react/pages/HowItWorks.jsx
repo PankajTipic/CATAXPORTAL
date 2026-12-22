@@ -315,12 +315,12 @@ export default function HowItWorks() {
       id: "ca-step1",
       number: "01",
       time: "1 Min",
-      title: "Choose CA Plan Matching Your Income",
+      title: "Choose Tax Agent Plan Matching Your Income",
       shortDesc: "Clear flat pricing tailored for Salaried, Capital Gains, or Business.",
       fullDesc:
         "Select the specialized tax tier matching your complexity: Salaried & House Property (₹1,499), Capital Gains & F&O Traders, Multiple Properties & Foreign Income, or Business & Profession. No hidden consultation charges.",
       tags: ["Transparent Pricing", "Clear Scope", "No Hidden Surprises"],
-      simulatorTitle: "Expert CA Plan Selection",
+      simulatorTitle: "Tax Agent Plan Selection",
       simulatorRender: (
         <div>
           <div style={{ background: "#FFFFFF", border: "2px solid #7C3AED", borderRadius: "14px", padding: "18px", marginBottom: "14px", position: "relative" }}>
@@ -337,13 +337,13 @@ export default function HowItWorks() {
 
           <div style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", color: "#475569" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <CheckCircle2 size={15} color="#059669" /> Senior Chartered Accountant assigned
+              <CheckCircle2 size={15} color="#059669" /> Senior Tax Agent assigned
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               <CheckCircle2 size={15} color="#059669" /> Free Notice Defense &amp; Audit Shield
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <CheckCircle2 size={15} color="#059669" /> Direct live chat with your assigned CA
+              <CheckCircle2 size={15} color="#059669" /> Direct live chat with your assigned Tax Agent
             </div>
           </div>
         </div>
@@ -391,25 +391,25 @@ export default function HowItWorks() {
       id: "ca-step3",
       number: "03",
       time: "Instant",
-      title: "Verified Chartered Accountant Assignment",
+      title: "Verified Tax Agent Assignment",
       shortDesc: "Dedicated tax specialist matched to your specific portfolio.",
       fullDesc:
-        "Within minutes of submission, a verified FCA/ACA Chartered Accountant with expertise in your exact case type is assigned as your personal representative. You will see their professional registration details and work history.",
-      tags: ["ICAI Certified CA", "1-on-1 Specialist", "Real-Time Allocation"],
-      simulatorTitle: "CA Partner Assigned to Your Case",
+        "Within minutes of submission, a verified Tax Agent with expertise in your exact case type is assigned as your personal representative. You will see their professional profile and work history.",
+      tags: ["Certified Tax Agent", "1-on-1 Specialist", "Real-Time Allocation"],
+      simulatorTitle: "Tax Agent Assigned to Your Case",
       simulatorRender: (
         <div>
           <div style={{ background: "#FFFFFF", border: "1.5px solid #CBD5E1", borderRadius: "14px", padding: "18px", marginBottom: "14px", display: "flex", gap: "16px", alignItems: "center" }}>
             <img
               src="/tiqtax_ca_pair.jpg"
-              alt="Assigned CA"
+              alt="Assigned Tax Agent"
               style={{ width: "64px", height: "64px", borderRadius: "12px", objectFit: "cover" }}
             />
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                <h4 style={{ fontSize: "16px", fontWeight: "800", color: "#0E1B2E", margin: 0 }}>CA Nikhil Sharma</h4>
+                <h4 style={{ fontSize: "16px", fontWeight: "800", color: "#0E1B2E", margin: 0 }}>Tax Agent Nikhil Sharma</h4>
                 <span style={{ background: "#ECFDF5", color: "#059669", fontSize: "11px", fontWeight: "700", padding: "2px 6px", borderRadius: "4px" }}>
-                  FCA Verified
+                  Verified Agent
                 </span>
               </div>
               <div style={{ fontSize: "12.5px", color: "#64748B", margin: "2px 0 6px" }}>
@@ -432,17 +432,17 @@ export default function HowItWorks() {
       number: "04",
       time: "Interactive",
       title: "Live 1-on-1 Consultation & In-App Chat",
-      shortDesc: "Direct communication with your CA without booking appointments.",
+      shortDesc: "Direct communication with your Tax Agent without booking appointments.",
       fullDesc:
-        "Communicate seamlessly through our built-in interactive chat. Your CA asks clarifying questions, shares tax-saving recommendations, and answers your queries with zero middleman friction.",
+        "Communicate seamlessly through our built-in interactive chat. Your Tax Agent asks clarifying questions, shares tax-saving recommendations, and answers your queries with zero middleman friction.",
       tags: ["Direct In-App Chat", "No Middlemen", "Document Annotations"],
-      simulatorTitle: "Direct In-App CA Messaging Window",
+      simulatorTitle: "Direct In-App Tax Agent Messaging Window",
       simulatorRender: (
         <div>
           <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: "12px", padding: "14px", marginBottom: "12px", display: "flex", flexDirection: "column", gap: "10px" }}>
             {/* CA Message */}
             <div style={{ alignSelf: "flex-start", maxWidth: "88%", background: "#FFFFFF", border: "1px solid #E2E8F0", padding: "10px 12px", borderRadius: "10px", fontSize: "12.5px", color: "#334155" }}>
-              <div style={{ fontSize: "11px", fontWeight: "700", color: "#7C3AED", marginBottom: "3px" }}>CA Nikhil Sharma</div>
+              <div style={{ fontSize: "11px", fontWeight: "700", color: "#7C3AED", marginBottom: "3px" }}>Tax Agent Nikhil Sharma</div>
               Hello Rajesh! I reviewed your Zerodha P&amp;L. By claiming ₹38,000 indexation on your debt mutual funds, we can eliminate your short-term capital tax.
             </div>
 
@@ -455,7 +455,7 @@ export default function HowItWorks() {
           <div style={{ display: "flex", gap: "8px" }}>
             <input
               type="text"
-              placeholder="Type message to your CA..."
+              placeholder="Type message to your Tax Agent..."
               readOnly
               value="Can we also adjust my previous year loss?"
               style={{ flexGrow: 1, padding: "8px 12px", borderRadius: "8px", border: "1.5px solid #CBD5E1", fontSize: "13px", background: "#FFFFFF" }}
@@ -474,7 +474,7 @@ export default function HowItWorks() {
       title: "Draft Computation Dossier Review",
       shortDesc: "Inspect full detailed computation and give 1-click client sign-off.",
       fullDesc:
-        "Your CA compiles a formal, executive-grade Tax Computation Dossier. You can view gross income, itemized deductions, regime choice, and net refund or payable. Nothing is filed until you give your explicit digital approval.",
+        "Your Tax Agent compiles a formal, executive-grade Tax Computation Dossier. You can view gross income, itemized deductions, regime choice, and net refund or payable. Nothing is filed until you give your explicit digital approval.",
       tags: ["Formal Dossier", "Client Approval Mandatory", "100% Transparency"],
       simulatorTitle: "Tax Computation Dossier Review",
       simulatorRender: (
@@ -516,7 +516,7 @@ export default function HowItWorks() {
       title: "ITD Submission & Active Notice Shield",
       shortDesc: "Official filing completed with full year-round legal defense.",
       fullDesc:
-        "Your CA files your return directly to the Income Tax Department, provides the confirmed ITR-V Ack receipt, and activates your 1-Year Notice Shield. If the department ever issues a query under Section 143(1) or 139(9), your CA handles the response.",
+        "Your Tax Agent files your return directly to the Income Tax Department, provides the confirmed ITR-V Ack receipt, and activates your 1-Year Notice Shield. If the department ever issues a query under Section 143(1) or 139(9), your Tax Agent handles the response.",
       tags: ["Official ITD Filing", "Notice Protect 365 Days", "Complete Peace of Mind"],
       simulatorTitle: "Official ITD Filing Confirmation & Notice Shield",
       simulatorRender: (
@@ -534,7 +534,7 @@ export default function HowItWorks() {
           <div style={{ background: "#F5F3FF", border: "1px solid #DDD6FE", borderRadius: "10px", padding: "12px 14px", display: "flex", alignItems: "center", gap: "10px" }}>
             <ShieldCheck size={20} color="#7C3AED" />
             <div style={{ fontSize: "12.5px", color: "#5B21B6" }}>
-              <strong>Notice Shield Active:</strong> Your assigned CA will handle any clarification requests from CPC Bangalore.
+              <strong>Notice Shield Active:</strong> Your assigned Tax Agent will handle any clarification requests from CPC Bangalore.
             </div>
           </div>
         </div>
@@ -568,8 +568,8 @@ export default function HowItWorks() {
   // FAQs
   const hiwFaqs = [
     {
-      q: "Can I switch between Self-Filing and Hiring a CA after starting?",
-      a: "Yes! If you begin self-filing and realize your portfolio involves complex foreign assets or multiple capital gains schedules, you can upgrade to 'Hire a CA' with 1 click. All data and documents you have already uploaded will be securely transferred to your assigned Chartered Accountant.",
+      q: "Can I switch between Self-Filing and Hiring a Tax Agent after starting?",
+      a: "Yes! If you begin self-filing and realize your portfolio involves complex foreign assets or multiple capital gains schedules, you can upgrade to 'Hire a Tax Agent' with 1 click. All data and documents you have already uploaded will be securely transferred to your assigned Tax Agent.",
     },
     {
       q: "How does the Form 16 auto-upload work?",
@@ -577,15 +577,15 @@ export default function HowItWorks() {
     },
     {
       q: "What if I don't have Form 16 or am a freelancer?",
-      a: "No problem at all! You can file under the Self-Filing track by entering your income directly, or select the Freelancer/Consultant tier under 'Hire a CA' where our expert helps you compute business expenses and opt for Section 44ADA presumptive taxation.",
+      a: "No problem at all! You can file under the Self-Filing track by entering your income directly, or select the Freelancer/Consultant tier under 'Hire a Tax Agent' where our expert helps you compute business expenses and opt for Section 44ADA presumptive taxation.",
     },
     {
-      q: "How does the CA communicate with me?",
+      q: "How does the Tax Agent communicate with me?",
       a: "You communicate directly through our real-time in-app chat console. You can send messages, upload additional documents, and review draft computations without needing physical meetings or endless email threads.",
     },
     {
       q: "What is Notice Protection?",
-      a: "Notice Protection guarantees that if you receive any inquiry or notice from the Income Tax Department (such as under Section 143(1) for defective returns or Section 139(9)), our Chartered Accountants will draft and file the formal legal reply on your behalf at no extra cost.",
+      a: "Notice Protection guarantees that if you receive any inquiry or notice from the Income Tax Department (such as under Section 143(1) for defective returns or Section 139(9)), our Tax Agents will draft and file the formal legal reply on your behalf at no extra cost.",
     },
   ];
 
@@ -612,7 +612,7 @@ export default function HowItWorks() {
           <p className="hiw-hero-subtitle">
             Experience our portal before you even log in. Whether you choose our lightning-fast{" "}
             <strong>3-minute Guided Self-Filing</strong> or prefer a dedicated{" "}
-            <strong>Chartered Accountant (CA)</strong> to handle everything, follow the interactive
+            <strong>Tax Agent</strong> to handle everything, follow the interactive
             vertical walkthrough below.
           </p>
 
@@ -632,7 +632,7 @@ export default function HowItWorks() {
                 className={`hiw-flow-btn ${activeFlow === "ca" ? "active" : ""}`}
               >
                 <UserCheck size={18} />
-                Flow 2: Hire an Expert CA (6 Steps)
+                Flow 2: Hire a Tax Agent (6 Steps)
               </button>
             </div>
           </div>
@@ -706,7 +706,7 @@ export default function HowItWorks() {
 
                   <div className="hiw-simulator-title">
                     <Laptop size={14} color="#FAA01C" />
-                    <span>TiQTAX Portal v3.0 · {activeFlow === "self" ? "Self-Filing Wizard" : "CA Firm Workspace"}</span>
+                    <span>TiQTAX Portal v3.0 · {activeFlow === "self" ? "Self-Filing Wizard" : "Tax Agent Workspace"}</span>
                   </div>
 
                   <div className="hiw-simulator-live-pill">
@@ -792,7 +792,7 @@ export default function HowItWorks() {
               Choosing Your Path
             </span>
             <h2 style={{ fontFamily: "Space Grotesk, sans-serif", fontSize: "32px", fontWeight: "800", color: "#0E1B2E", margin: "10px 0" }}>
-              Self-Filing vs. Hire an Expert CA
+              Self-Filing vs. Hire a Tax Agent
             </h2>
             <p style={{ fontSize: "16px", color: "#64748B", lineHeight: "1.6" }}>
               Not sure which track fits your taxes? Compare side-by-side to select the ideal option.
@@ -813,7 +813,7 @@ export default function HowItWorks() {
                   <th style={{ width: "36%" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#7C3AED" }}>
                       <UserCheck size={18} color="#7C3AED" />
-                      Hire a Chartered Accountant
+                      Hire a Tax Agent
                     </div>
                   </th>
                 </tr>
@@ -827,12 +827,12 @@ export default function HowItWorks() {
                 <tr>
                   <td><strong>Time Required</strong></td>
                   <td><span style={{ color: "#059669", fontWeight: "700" }}>3 to 5 Minutes</span></td>
-                  <td>Zero effort — your CA handles the entire dossier in 4-6 hours</td>
+                  <td>Zero effort — your Tax Agent handles the entire dossier in 4-6 hours</td>
                 </tr>
                 <tr>
                   <td><strong>Form 16 / AIS Sync</strong></td>
                   <td>Instant 1-click OCR auto-parse</td>
-                  <td>Full manual and automated cross-verification by senior CA</td>
+                  <td>Full manual and automated cross-verification by senior Tax Agent</td>
                 </tr>
                 <tr>
                   <td><strong>Regime Comparison</strong></td>
@@ -842,12 +842,12 @@ export default function HowItWorks() {
                 <tr>
                   <td><strong>Communication</strong></td>
                   <td>In-app AI Tax Assistant</td>
-                  <td>Direct 1-on-1 live chat with your assigned Chartered Accountant</td>
+                  <td>Direct 1-on-1 live chat with your assigned Tax Agent</td>
                 </tr>
                 <tr>
                   <td><strong>Notice Shield</strong></td>
                   <td>Self-guided ITD notice portal</td>
-                  <td><span style={{ color: "#7C3AED", fontWeight: "700" }}>Full CA Legal Defense Included</span> for 365 days</td>
+                  <td><span style={{ color: "#7C3AED", fontWeight: "700" }}>Full Tax Agent Legal Defense Included</span> for 365 days</td>
                 </tr>
                 <tr>
                   <td><strong>Pricing</strong></td>
@@ -997,7 +997,7 @@ export default function HowItWorks() {
                   backdropFilter: "blur(6px)",
                 }}
               >
-                <UserCheck size={18} color="#FAA01C" /> Hire Dedicated CA Expert
+                <UserCheck size={18} color="#FAA01C" /> Hire Dedicated Tax Agent
               </Link>
             </div>
           </div>

@@ -169,7 +169,7 @@ export default function DocumentVaultModal({
               📁 Document Vault {customerName ? `· ${customerName}` : ""} {customerPan ? `(${customerPan})` : ""}
             </CModalTitle>
             <span style={{ fontSize: "12px", color: "rgba(255,255,255,0.75)" }}>
-              Permanent secure archive · Stored documents for your ITR returns & CA filings
+              Permanent secure archive · Stored documents for your ITR returns &amp; Tax Agent filings
             </span>
           </div>
         </div>
@@ -383,7 +383,7 @@ export default function DocumentVaultModal({
             <div style={{ fontSize: "40px", marginBottom: "10px" }}>📂</div>
             <h6 style={{ fontWeight: "800", color: "#1E293B", fontSize: "15px" }}>No documents found in this view</h6>
             <p style={{ fontSize: "12.5px", color: "#64748B", maxWidth: "420px", margin: "0 auto 16px auto" }}>
-              Upload your Form 16, AIS, or tax proofs once. They will stay permanently archived here for all future returns and CA sessions.
+              Upload your Form 16, AIS, or tax proofs once. They will stay permanently archived here for all future returns and Tax Agent sessions.
             </p>
             <button
               onClick={() => setShowUploadForm(true)}

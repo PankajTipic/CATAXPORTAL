@@ -829,7 +829,7 @@ export default function PaymentManagement({ currentUser }) {
               >
                 <option value="all">All Services</option>
                 <option value="self_filing">Self Filing (DIY)</option>
-                <option value="ca_assisted">CA Assisted (Agent)</option>
+                <option value="ca_assisted">Agent Assisted</option>
                 <option value="notice_defense">Notice Defense</option>
               </CFormSelect>
 
@@ -1353,7 +1353,7 @@ export default function PaymentManagement({ currentUser }) {
                               : cpn.applies_to === "self_filing"
                               ? "Self Filing (DIY)"
                               : cpn.applies_to === "ca_assisted"
-                              ? "CA Assisted Filing"
+                              ? "Agent Assisted Filing"
                               : "Notice Defense"}
                           </span>
                         </CTableDataCell>
@@ -1611,7 +1611,7 @@ export default function PaymentManagement({ currentUser }) {
               </div>
 
               {[
-                { name: "Chartered Accountant Assisted (Hire Agent)", pct: 64, amt: 310988, color: "#F87826" },
+                { name: "Tax Agent Assisted (Hire Agent)", pct: 64, amt: 310988, color: "#F87826" },
                 { name: "Self Filing Wizard DIY Returns (₹499)", pct: 24, amt: 116620, color: "#0A8E4B" },
                 { name: "Government ITD Notice Defense (Sec 143/139)", pct: 12, amt: 58312, color: "#8B5CF6" },
               ].map((item, idx) => (
@@ -1910,9 +1910,9 @@ export default function PaymentManagement({ currentUser }) {
                   onChange={(e) => setCouponForm({ ...couponForm, applies_to: e.target.value })}
                   style={{ borderRadius: "6px", fontSize: "12px" }}
                 >
-                  <option value="all">All Services (Self Filing &amp; CA Plans)</option>
+                  <option value="all">All Services (Self Filing &amp; Tax Agent Plans)</option>
                   <option value="self_filing">Self Filing (DIY ITR only)</option>
-                  <option value="ca_assisted">CA Assisted (Hire Agent plans only)</option>
+                  <option value="ca_assisted">Agent Assisted (Hire Agent plans only)</option>
                   <option value="notice_defense">Government Notice Defense only</option>
                 </CFormSelect>
               </div>

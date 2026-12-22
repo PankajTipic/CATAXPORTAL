@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Sparkles,
   Send,
@@ -23,33 +23,33 @@ const INITIAL_MESSAGES = [
     id: "welcome-1",
     sender: "bot",
     time: "Just now",
-    text: `👋 **Welcome to TiQTAX Portal & CA Tax Advisory!**
+    text: `👋 **Welcome to TiQTAX Portal & Tax Agent Advisory!**
 
-I am your AI Tax Assistant. I help you with **Portal Navigation** as well as **Chartered Accountant (CA) Tax Advice** for all your filing questions:
+I am your AI Tax Assistant. I help you with **Portal Navigation** as well as **Tax Agent Advice** for all your filing questions:
 
-• 📋 **18 Key CA Tax Questions:** Residential status, multiple employers, capital gains, 44AD/44ADA freelance, crypto, foreign assets & deductions
+• 📋 **18 Key Tax Questions:** Residential status, multiple employers, capital gains, 44AD/44ADA freelance, crypto, foreign assets & deductions
 • 🚀 **Self ITR Filing Wizard:** 100% Free 4-step e-filing (ITR-1 & ITR-2)
-• 👨‍💼 **Hire an Expert CA:** Flat ₹1,499 with 1-year notice protection
+• 👨‍💼 **Hire a Tax Agent:** Flat ₹1,499 with 1-year notice protection
 • 📄 **Form 16, AIS & 26AS Automated Scanner**
 • 🏛️ **Government ITD Notices Hub:** Resolving 143(1), 139(9), 142(1)
 • ⚡ **Old vs New Tax Regime Comparator**
 
 Tap a quick question below or ask me anything!`,
     actions: [
-      { label: "📋 18 CA Pre-Filing Questions", query: "18 ca tax questions" },
+      { label: "📋 18 Pre-Filing Tax Questions", query: "18 ca tax questions" },
       { label: "🏢 Multiple Employers (Job Change)", query: "multiple employers" },
       { label: "📈 Capital Gains on Shares / MFs", query: "capital gains" },
       { label: "🪙 Crypto & VDA (30% Tax)", query: "crypto vda tax" },
       { label: "⚡ Old vs New Regime Compare", query: "regime comparison" },
       { label: "🚀 Start Free Self-Filing", nav: "/dashboard" },
-      { label: "👨‍💼 Hire a CA (₹1,499)", nav: "/agent/hire", primary: true },
+      { label: "👨‍💼 Hire a Tax Agent (₹1,499)", nav: "/agent/hire", primary: true },
     ],
   },
 ];
 
 // ── Quick Chips for Carousel ──
 const PROMPT_CHIPS = [
-  { id: "ca18", label: "📋 18 CA Tax Questions", query: "18 ca tax questions" },
+  { id: "ca18", label: "📋 18 Tax Questions", query: "18 ca tax questions" },
   { id: "employers", label: "🏢 Multiple Employers", query: "multiple employers" },
   { id: "capgains", label: "📈 Capital Gains (Shares/MF)", query: "capital gains" },
   { id: "crypto", label: "🪙 Crypto / VDA (30%)", query: "crypto vda tax" },
@@ -61,12 +61,30 @@ const PROMPT_CHIPS = [
   { id: "residency", label: "🛂 Residential Status (NRI)", query: "residential status nri" },
   { id: "documents", label: "📄 Form 16, AIS & 26AS", query: "tax documents form 16 ais" },
   { id: "howToFile", label: "🚀 How to File ITR", query: "how to file on portal" },
-  { id: "hireCA", label: "👨‍💼 Hire a CA (₹1,499)", query: "hire ca on portal" },
-  { id: "callback", label: "📞 Request CA Call", query: "request ca call" },
+  { id: "hireCA", label: "👨‍💼 Hire a Tax Agent (₹1,499)", query: "hire ca on portal" },
+  { id: "callback", label: "📞 Request Agent Call", query: "request ca call" },
 ];
 
 export default function TaxChatbot() {
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Hide chatbot on Admin & CA Portal sides
+  const currentUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("user") || "{}");
+    } catch {
+      return {};
+    }
+  })();
+
+  const isAdminRoute =
+    location.pathname.startsWith("/ca-portal") ||
+    location.pathname.startsWith("/admin") ||
+    location.pathname.startsWith("/ca-login");
+
+  const isStaffUser = currentUser?.role === "admin" || currentUser?.role === "employee";
+
   const [isOpen, setIsOpen] = useState(false);
   const [showTeaser, setShowTeaser] = useState(true);
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
@@ -150,19 +168,19 @@ export default function TaxChatbot() {
       return {
         text: `🔒 **TiQTAX Assistant Policy:**
 
-I am specialized to assist with **TiQTAX Portal Services** and **Chartered Accountant (CA) Tax Consultation**. I cannot assist with general trivia, politics, entertainment, or chit-chat.
+I am specialized to assist with **TiQTAX Portal Services** and **Tax Agent Consultation**. I cannot assist with general trivia, politics, entertainment, or chit-chat.
 
 You can ask me about:
-• 📋 **18 Key CA Tax Questions** (Residency, Multiple Form 16, Crypto, Capital Gains, 44AD/44ADA)
+• 📋 **18 Key Tax Questions** (Residency, Multiple Form 16, Crypto, Capital Gains, 44AD/44ADA)
 • 🚀 **How to Self-File ITR** (100% Free on TiQTAX)
-• 👨‍💼 **Hiring a Chartered Accountant** (Flat ₹1,499)
+• 👨‍💼 **Hiring a Tax Agent** (Flat ₹1,499)
 • 📄 **Form 16 OCR & AIS Reconciliation**
 • ⚡ **Old vs New Tax Regime Comparison**
 • 🏛️ **Resolving Income Tax Notices (143(1), 139(9))**`,
         actions: [
-          { label: "📋 View 18 CA Tax Questions", query: "18 ca tax questions" },
+          { label: "📋 View 18 Tax Questions", query: "18 ca tax questions" },
           { label: "🚀 Start Free Self-Filing", nav: "/dashboard" },
-          { label: "👨‍💼 Hire a CA (₹1,499)", nav: "/agent/hire", primary: true },
+          { label: "👨‍💼 Hire a Tax Agent (₹1,499)", nav: "/agent/hire", primary: true },
         ],
       };
     }
@@ -172,9 +190,9 @@ You can ask me about:
     // ── MASTER INDEX: 18 CA Questions Menu ──
     if (q.includes("18") || q.includes("questionnaire") || q.includes("ca question") || q.includes("pre-filing") || q.includes("diagnostic")) {
       return {
-        text: `📋 **Top 18 Tax Questions Clients Ask Chartered Accountants:**
+        text: `📋 **Top 18 Tax Questions Clients Ask Tax Agents:**
 
-Before filing your ITR, a CA reviews these 18 critical parameters to choose your correct ITR form and maximize legal refunds:
+Before filing your ITR, a Tax Agent reviews these 18 critical parameters to choose your correct ITR form and maximize legal refunds:
 
 **1. Profile & Basics:**
 • [1] **AY vs FY Selection:** Current is FY 2025–26 (AY 2026–27)
@@ -200,9 +218,9 @@ Before filing your ITR, a CA reviews these 18 critical parameters to choose your
 • [14] **Deductions:** Chapter VI-A (80C ₹1.5L, 80D ₹1L, NPS ₹50k, 80G)
 • [16] **Taxes Paid:** Advance tax & Self-assessment challan 280 reconciliation
 • [17] **Tax Regime Choice:** Old vs New Regime breakeven analysis
-• [18] **Filing Assistance:** Free Self-Filing vs Hiring a Dedicated CA
+• [18] **Filing Assistance:** Free Self-Filing vs Hiring a Dedicated Tax Agent
 
-Tap any topic below for detailed CA advice:`,
+Tap any topic below for detailed Tax Agent advice:`,
         actions: [
           { label: "🏢 Multiple Employers Advice", query: "multiple employers" },
           { label: "📈 Capital Gains on Shares", query: "capital gains" },
@@ -217,7 +235,7 @@ Tap any topic below for detailed CA advice:`,
     // ── Q1: Assessment Year (AY) vs Financial Year (FY) ──
     if (q.includes("assessment year") || q.includes("financial year") || (q.includes("which year") && q.includes("filing")) || q === "ay" || q === "fy") {
       return {
-        text: `📅 **CA Guide: Assessment Year (AY) vs Financial Year (FY):**
+        text: `📅 **Tax Agent Guide: Assessment Year (AY) vs Financial Year (FY):**
 
 • **Financial Year (FY):** The 12-month period in which you actually earned your income (1 April to 31 March).
 • **Assessment Year (AY):** The immediate following year in which your income is evaluated and tax return is filed. (Formula: **AY = FY + 1**).
@@ -230,7 +248,7 @@ Tap any topic below for detailed CA advice:`,
 If you missed filing for FY 23-24 or FY 24-25, you can file an **Updated Return (ITR-U)** under Section 139(8A) within 48 months directly on our portal.`,
         actions: [
           { label: "🚀 Start AY 2026-27 Filing", nav: "/dashboard", primary: true },
-          { label: "👨‍💼 File Past Year ITR-U with CA", nav: "/agent/hire" },
+          { label: "👨‍💼 File Past Year ITR-U with Agent", nav: "/agent/hire" },
         ],
       };
     }
@@ -238,7 +256,7 @@ If you missed filing for FY 23-24 or FY 24-25, you can file an **Updated Return 
     // ── Q2: Residential Status (Resident / NRI / RNOR) ──
     if (q.includes("residential status") || q.includes("resident") || q.includes("nri") || q.includes("rnor") || q.includes("non-resident") || q.includes("non resident")) {
       return {
-        text: `🛂 **CA Guide: Residential Status for Income Tax (Section 6):**
+        text: `🛂 **Tax Agent Guide: Residential Status for Income Tax (Section 6):**
 
 Your residential status determines whether your **global income** or only your **Indian income** is taxed:
 
@@ -254,9 +272,9 @@ Your residential status determines whether your **global income** or only your *
 3. **Resident but Not Ordinarily Resident (RNOR):**
    • Returning NRIs in transition. Foreign income is not taxable unless derived from a business controlled in India.
 
-*Need an exact calculation of your passport entry/exit stamps? Our CA team can audit your status.*`,
+*Need an exact calculation of your passport entry/exit stamps? Our Tax Agent team can audit your status.*`,
         actions: [
-          { label: "👨‍💼 Consult CA on NRI Status (₹1,499)", nav: "/agent/hire", primary: true },
+          { label: "👨‍💼 Consult Tax Agent on NRI Status (₹1,499)", nav: "/agent/hire", primary: true },
           { label: "🚀 Self-File ITR-2 for NRI", nav: "/dashboard" },
         ],
       };
@@ -265,7 +283,7 @@ Your residential status determines whether your **global income** or only your *
     // ── Q3: Main Income Source & Form Mapping ──
     if (q.includes("main income") || q.includes("source of income") || q.includes("which itr form") || q.includes("itr-1 vs itr-2")) {
       return {
-        text: `📊 **CA Guide: Choosing Your Correct ITR Form Based on Income Source:**
+        text: `📊 **Tax Agent Guide: Choosing Your Correct ITR Form Based on Income Source:**
 
 CBDT requires strict ITR form selection. Selecting the wrong form leads to a Section 139(9) defective return notice:
 
@@ -288,7 +306,7 @@ CBDT requires strict ITR form selection. Selecting the wrong form leads to a Sec
   - Small businesses and freelance professionals opting for **Presumptive Taxation (Sec 44AD / 44ADA)**.`,
         actions: [
           { label: "🚀 Auto-Detect Form in Wizard", nav: "/dashboard", primary: true },
-          { label: "👨‍💼 Let a CA File Your ITR", nav: "/agent/hire" },
+          { label: "👨‍💼 Let a Tax Agent File Your ITR", nav: "/agent/hire" },
         ],
       };
     }
@@ -296,7 +314,7 @@ CBDT requires strict ITR form selection. Selecting the wrong form leads to a Sec
     // ── Q4: Multiple Employers (Job Switch in FY) ──
     if (q.includes("multiple employer") || q.includes("two employer") || q.includes("switch job") || q.includes("job change") || q.includes("two form 16") || q.includes("both employer")) {
       return {
-        text: `🏢 **CA Warning: Switched Jobs During the Financial Year?**
+        text: `🏢 **Tax Agent Warning: Switched Jobs During the Financial Year?**
 
 This is the **#1 reason taxpayers receive sudden tax demand notices with interest**:
 
@@ -309,10 +327,10 @@ When you switch companies, both Employer A and Employer B give you the basic ₹
 3. Apply standard deduction (₹75,000 in New Regime, ₹50,000 in Old Regime) **only ONCE**.
 4. Check if you owe any Self-Assessment Tax before the due date to avoid Section 234B & 234C interest penalties.
 
-*TiQTAX Self-Filing Wizard and our CA team automatically consolidate multiple Form 16s for you!*`,
+*TiQTAX Self-Filing Wizard and our Tax Agent team automatically consolidate multiple Form 16s for you!*`,
         actions: [
           { label: "📄 Upload Form 16s in Wizard", nav: "/form16", primary: true },
-          { label: "👨‍💼 Let a CA Merge & File (₹1,499)", nav: "/agent/hire" },
+          { label: "👨‍💼 Let a Tax Agent Merge & File (₹1,499)", nav: "/agent/hire" },
         ],
       };
     }
@@ -320,7 +338,7 @@ When you switch companies, both Employer A and Employer B give you the basic ₹
     // ── Q5: House Property & Home Loan (Sec 24(b)) ──
     if (q.includes("house property") || q.includes("rental") || q.includes("home loan") || q.includes("24b") || q.includes("rent income") || q.includes("loss from house")) {
       return {
-        text: `🏠 **CA Guide: House Property Income & Home Loan Deductions:**
+        text: `🏠 **Tax Agent Guide: House Property Income & Home Loan Deductions:**
 
 Whether you rent out property or pay a home loan, here is how the Income Tax Act treats it:
 
@@ -339,7 +357,7 @@ Whether you rent out property or pay a home loan, here is how the Income Tax Act
    • Owning $>1$ house property requires filing **ITR-2**.`,
         actions: [
           { label: "🚀 Calculate in Filing Wizard", nav: "/dashboard", primary: true },
-          { label: "👨‍💼 Optimize Home Loan with CA", nav: "/agent/hire" },
+          { label: "👨‍💼 Optimize Home Loan with Tax Agent", nav: "/agent/hire" },
         ],
       };
     }
@@ -347,7 +365,7 @@ Whether you rent out property or pay a home loan, here is how the Income Tax Act
     // ── Q6: Capital Gains (Shares, Mutual Funds, Real Estate) ──
     if (q.includes("capital gain") || q.includes("shares") || q.includes("mutual fund") || q.includes("stock") || q.includes("ltcg") || q.includes("stcg")) {
       return {
-        text: `📈 **CA Guide: Capital Gains Tax on Shares, Mutual Funds & Property:**
+        text: `📈 **Tax Agent Guide: Capital Gains Tax on Shares, Mutual Funds & Property:**
 
 **Crucial Form Rule:** Anyone with capital gains **must file ITR-2** (or ITR-3 for traders). You cannot file ITR-1 or ITR-4.
 
@@ -364,7 +382,7 @@ Whether you rent out property or pay a home loan, here is how the Income Tax Act
 *Tip: Download your Annual Tax P&L Statement from Zerodha, Groww, Upstox, or CAMS and upload directly on TiQTAX!* `,
         actions: [
           { label: "🚀 File ITR-2 on Dashboard", nav: "/dashboard", primary: true },
-          { label: "👨‍💼 Hire a CA for Capital Gains", nav: "/agent/hire" },
+          { label: "👨‍💼 Hire a Tax Agent for Capital Gains", nav: "/agent/hire" },
         ],
       };
     }
@@ -372,7 +390,7 @@ Whether you rent out property or pay a home loan, here is how the Income Tax Act
     // ── Q7: Business & Profession (Books of Accounts & Audit) ──
     if ((q.includes("business") || q.includes("profession") || q.includes("freelance") || q.includes("consultant")) && !q.includes("44ad")) {
       return {
-        text: `💼 **CA Guide: Income from Business or Profession (ITR-3 vs ITR-4):**
+        text: `💼 **Tax Agent Guide: Income from Business or Profession (ITR-3 vs ITR-4):**
 
 If you earn from freelancing, consulting, software contracts, agencies, or trading:
 
@@ -387,7 +405,7 @@ If you earn from freelancing, consulting, software contracts, agencies, or tradi
    • **Business:** Mandatory audit if turnover exceeds **₹10 Crores** (provided cash transactions $\le 5\%$).
    • **Profession:** Mandatory audit if gross receipts exceed **₹50 Lakhs** (or ₹75 Lakhs with 95% digital receipts).`,
         actions: [
-          { label: "👨‍💼 Hire a Business Tax CA (₹1,499)", nav: "/agent/hire", primary: true },
+          { label: "👨‍💼 Hire a Business Tax Agent (₹1,499)", nav: "/agent/hire", primary: true },
           { label: "🚀 Start ITR-3/ITR-4 Filing", nav: "/dashboard" },
         ],
       };
@@ -396,7 +414,7 @@ If you earn from freelancing, consulting, software contracts, agencies, or tradi
     // ── Q8: Presumptive Taxation (Sections 44AD & 44ADA) ──
     if (q.includes("presumptive") || q.includes("44ad") || q.includes("44ada") || q.includes("44ae") || q.includes("sugam")) {
       return {
-        text: `⚡ **CA Guide: Presumptive Taxation under Sections 44AD & 44ADA:**
+        text: `⚡ **Tax Agent Guide: Presumptive Taxation under Sections 44AD & 44ADA:**
 
 Designed by the Government to free small businesses and freelancers from maintaining tedious books of accounts and audit bills:
 
@@ -412,7 +430,7 @@ Designed by the Government to free small businesses and freelancers from maintai
 • **Key Advantage:** You file **ITR-4 (Sugam)** and pay Advance Tax in just 1 installment by 15th March!`,
         actions: [
           { label: "🚀 File 44AD/44ADA in Wizard", nav: "/dashboard", primary: true },
-          { label: "👨‍💼 Get CA to Calculate Presumptive Tax", nav: "/agent/hire" },
+          { label: "👨‍💼 Get Tax Agent to Calculate Presumptive Tax", nav: "/agent/hire" },
         ],
       };
     }
@@ -420,7 +438,7 @@ Designed by the Government to free small businesses and freelancers from maintai
     // ── Q9: Bank Interest & Dividends (80TTA / 80TTB) ──
     if (q.includes("interest") || q.includes("dividend") || q.includes("fd") || q.includes("80tta") || q.includes("80ttb")) {
       return {
-        text: `🏦 **CA Guide: Bank Interest & Dividend Income (Income from Other Sources):**
+        text: `🏦 **Tax Agent Guide: Bank Interest & Dividend Income (Income from Other Sources):**
 
 **Mandatory Reporting Alert:** The Income Tax Department receives automatic reports of every rupee of bank interest, FD interest, and dividends via your PAN. Omitting interest is the quickest way to receive a Section 143(1) mismatch notice!
 
@@ -444,7 +462,7 @@ Designed by the Government to free small businesses and freelancers from maintai
     // ── Q10: Foreign Income & Foreign Assets (Schedule FA & Form 67) ──
     if (q.includes("foreign") || q.includes("schedule fa") || q.includes("rsu") || q.includes("esop") || q.includes("us stock") || q.includes("form 67") || q.includes("foreign asset")) {
       return {
-        text: `🌍 **CA Critical Compliance: Foreign Income & Foreign Assets (Schedule FA):**
+        text: `🌍 **Tax Agent Critical Compliance: Foreign Income & Foreign Assets (Schedule FA):**
 
 ⚠️ **High Priority Audit Alert:** If you hold foreign assets, you are legally **forbidden from filing ITR-1 or ITR-4**. You must file **ITR-2** or **ITR-3**!
 
@@ -460,7 +478,7 @@ Designed by the Government to free small businesses and freelancers from maintai
 
 *TiQTAX CAs specialize in Schedule FA and Form 67 filings for tech employees with RSUs!*`,
         actions: [
-          { label: "👨‍💼 Hire a CA for Schedule FA & RSUs (₹1,499)", nav: "/agent/hire", primary: true },
+          { label: "👨‍💼 Hire a Tax Agent for Schedule FA & RSUs (₹1,499)", nav: "/agent/hire", primary: true },
           { label: "🚀 File ITR-2 with Schedule FA", nav: "/dashboard" },
         ],
       };
@@ -469,7 +487,7 @@ Designed by the Government to free small businesses and freelancers from maintai
     // ── Q11: Crypto & Virtual Digital Assets (VDA - Sec 115BBH) ──
     if (q.includes("crypto") || q.includes("vda") || q.includes("bitcoin") || q.includes("virtual digital") || q.includes("115bbh") || q.includes("194s") || q.includes("nft")) {
       return {
-        text: `🪙 **CA Guide: Crypto & Virtual Digital Assets (Section 115BBH):**
+        text: `🪙 **Tax Agent Guide: Crypto & Virtual Digital Assets (Section 115BBH):**
 
 Cryptocurrency, NFTs, and VDAs have the strictest tax regime in India:
 
@@ -480,7 +498,7 @@ Cryptocurrency, NFTs, and VDAs have the strictest tax regime in India:
 • **Form Requirement:** Must file **ITR-2** (or ITR-3 if trader) with **Schedule VDA** filled.`,
         actions: [
           { label: "🚀 File Schedule VDA on Portal", nav: "/dashboard", primary: true },
-          { label: "👨‍💼 Let a CA Reconcile Crypto P&L", nav: "/agent/hire" },
+          { label: "👨‍💼 Let a Tax Agent Reconcile Crypto P&L", nav: "/agent/hire" },
         ],
       };
     }
@@ -488,7 +506,7 @@ Cryptocurrency, NFTs, and VDAs have the strictest tax regime in India:
     // ── Q12: Company Director & Unlisted Equity Shares ──
     if (q.includes("director") || q.includes("unlisted") || q.includes("din") || q.includes("unlisted shares") || q.includes("startup shares")) {
       return {
-        text: `👔 **CA Guide: Company Directorship & Unlisted Equity Shares:**
+        text: `👔 **Tax Agent Guide: Company Directorship & Unlisted Equity Shares:**
 
 If you are a Director in any company or hold shares in unlisted companies:
 
@@ -507,7 +525,7 @@ If you are a Director in any company or hold shares in unlisted companies:
 *Filing ITR-1 while holding a directorship or unlisted shares will lead to immediate rejection by the CPC Income Tax system.*`,
         actions: [
           { label: "🚀 File ITR-2 on Dashboard", nav: "/dashboard", primary: true },
-          { label: "👨‍💼 Consult a CA for Director Filing", nav: "/agent/hire" },
+          { label: "👨‍💼 Consult a Tax Agent for Director Filing", nav: "/agent/hire" },
         ],
       };
     }
@@ -515,7 +533,7 @@ If you are a Director in any company or hold shares in unlisted companies:
     // ── Q13: Losses & Carry Forward (Schedule CFL) ──
     if (q.includes("loss") || q.includes("losses") || q.includes("carry forward") || q.includes("cfl") || q.includes("f&o") || q.includes("fno") || q.includes("intraday")) {
       return {
-        text: `📉 **CA Guide: Carrying Forward Losses (Schedule CFL):**
+        text: `📉 **Tax Agent Guide: Carrying Forward Losses (Schedule CFL):**
 
 If you incurred losses in stock trading, mutual funds, F&O, or business:
 
@@ -533,7 +551,7 @@ You can **ONLY carry forward losses if you file your ITR on or before the due da
 *TiQTAX ITR-2 & ITR-3 wizards automatically maintain your Schedule CFL history!*`,
         actions: [
           { label: "🚀 Carry Forward Losses in Wizard", nav: "/dashboard", primary: true },
-          { label: "👨‍💼 Have a CA Audit Your P&L Statement", nav: "/agent/hire" },
+          { label: "👨‍💼 Have a Tax Agent Audit Your P&L Statement", nav: "/agent/hire" },
         ],
       };
     }
@@ -541,7 +559,7 @@ You can **ONLY carry forward losses if you file your ITR on or before the due da
     // ── Q14: Deductions (Chapter VI-A: 80C, 80D, 80CCD, 80G) ──
     if (q.includes("deduction") || q.includes("80c") || q.includes("80d") || q.includes("80ccd") || q.includes("80g") || q.includes("tax saving") || q.includes("exemption")) {
       return {
-        text: `🎯 **CA Guide: Maximizing Deductions under Chapter VI-A:**
+        text: `🎯 **Tax Agent Guide: Maximizing Deductions under Chapter VI-A:**
 
 Eligible deductions significantly reduce taxable income (*primarily under Old Tax Regime*):
 
@@ -563,7 +581,7 @@ Eligible deductions significantly reduce taxable income (*primarily under Old Ta
 • **Section 80G:** Donations to approved charitable relief funds (Requires Form 10BE from the trust).`,
         actions: [
           { label: "🚀 Claim Deductions in Wizard", nav: "/dashboard", primary: true },
-          { label: "👨‍💼 Maximize Tax Savings with CA", nav: "/agent/hire" },
+          { label: "👨‍💼 Maximize Tax Savings with Tax Agent", nav: "/agent/hire" },
         ],
       };
     }
@@ -571,9 +589,9 @@ Eligible deductions significantly reduce taxable income (*primarily under Old Ta
     // ── Q15: Essential Tax Documents (Form 16, AIS, TIS, 26AS) ──
     if (q.includes("document") || q.includes("documents") || q.includes("records") || (q.includes("form 16") && q.includes("ais") && q.includes("26as"))) {
       return {
-        text: `📄 **CA Guide: The 4 Core Tax Documents You Need for Filing:**
+        text: `📄 **Tax Agent Guide: The 4 Core Tax Documents You Need for Filing:**
 
-A CA never files an ITR without cross-reconciling these 4 documents:
+A Tax Agent never files an ITR without cross-reconciling these 4 documents:
 
 1. **Form 16 (Part A & Part B):**
    Issued by your employer showing gross salary, HRA/LTA exemptions, Chapter VI-A deductions, and tax deducted.
@@ -598,7 +616,7 @@ A CA never files an ITR without cross-reconciling these 4 documents:
     // ── Q16: Taxes Paid (Advance Tax & Self-Assessment Challan 280) ──
     if (q.includes("advance tax") || q.includes("self assessment") || q.includes("challan") || q.includes("tax paid") || q.includes("280") || q.includes("bsr")) {
       return {
-        text: `💳 **CA Guide: Advance Tax & Self-Assessment Tax Payments:**
+        text: `💳 **Tax Agent Guide: Advance Tax & Self-Assessment Tax Payments:**
 
 **1. Advance Tax (Section 208):**
 • If your estimated total tax liability after deducting TDS exceeds **₹10,000** in a financial year, you must pay advance tax in 4 quarterly installments:
@@ -616,7 +634,7 @@ A CA never files an ITR without cross-reconciling these 4 documents:
 Keep the **BSR Code (7 digits)**, **Challan Serial Number (5 digits)**, **Deposit Date**, and **Challan Amount**. Our portal automatically reconciles this with your 26AS!`,
         actions: [
           { label: "🚀 Verify Challan in Wizard", nav: "/dashboard", primary: true },
-          { label: "👨‍💼 Let a CA Calculate Your Exact Tax Due", nav: "/agent/hire" },
+          { label: "👨‍💼 Let a Tax Agent Calculate Your Exact Tax Due", nav: "/agent/hire" },
         ],
       };
     }
@@ -624,7 +642,7 @@ Keep the **BSR Code (7 digits)**, **Challan Serial Number (5 digits)**, **Deposi
     // ── Q17: Tax Regime Selection (Old vs New Regime) ──
     if (q.includes("regime") || q.includes("old vs new") || q.includes("slab") || q.includes("87a") || q.includes("standard deduction")) {
       return {
-        text: `⚡ **CA Guide: Old vs New Tax Regime Comparison (AY 2026–27):**
+        text: `⚡ **Tax Agent Guide: Old vs New Tax Regime Comparison (AY 2026–27):**
 
 Our portal features a real-time side-by-side Regime Comparator:
 
@@ -642,7 +660,7 @@ Our portal features a real-time side-by-side Regime Comparator:
   - If your deductions are below ₹3,75,000, the **New Regime saves more**!`,
         actions: [
           { label: "🚀 Compare Regimes in Wizard", nav: "/dashboard", primary: true },
-          { label: "👨‍💼 Let a CA Calculate Best Regime", nav: "/agent/hire" },
+          { label: "👨‍💼 Let a Tax Agent Calculate Best Regime", nav: "/agent/hire" },
         ],
       };
     }
@@ -650,7 +668,7 @@ Our portal features a real-time side-by-side Regime Comparator:
     // ── Q18: Filing Assistance: Self-Filing vs Hire a CA ──
     if (q.includes("self-filing vs") || q.includes("self filing vs") || q.includes("which is better") || q.includes("filing assistance") || (q.includes("self") && q.includes("hire"))) {
       return {
-        text: `⚖️ **CA Guide: Self-Filing vs Hiring a Chartered Accountant:**
+        text: `⚖️ **Tax Agent Guide: Self-Filing vs Hiring a Tax Agent:**
 
 Both options are fully integrated on the TiQTAX portal:
 
@@ -658,12 +676,12 @@ Both options are fully integrated on the TiQTAX portal:
 • Recommended for: Single Form 16 salaried taxpayers, bank interest income, single self-occupied home loan, standard 80C/80D deductions.
 • Features: 4-step guided wizard, auto OCR data extraction, instant e-filing. Takes ~5 minutes!
 
-**2. Choose Hire an Expert CA (Flat ₹1,499):**
+**2. Choose Hire a Tax Agent (Flat ₹1,499):**
 • Recommended for: Multiple Form 16s, stock/crypto capital gains, business/freelance income, foreign assets/RSUs, audit notices.
-• Features: Dedicated senior CA assigned, 1-on-1 private messaging, legal audit of all deductions, and **1 full year of free notice protection**!`,
+• Features: Dedicated senior Tax Agent assigned, 1-on-1 private messaging, legal audit of all deductions, and **1 full year of free notice protection**!`,
         actions: [
           { label: "🚀 Start Free Self-Filing", nav: "/dashboard" },
-          { label: "👨‍💼 Hire a CA (₹1,499)", nav: "/agent/hire", primary: true },
+          { label: "👨‍💼 Hire a Tax Agent (₹1,499)", nav: "/agent/hire", primary: true },
         ],
       };
     }
@@ -683,7 +701,7 @@ Our Self-Filing Wizard is **100% Free** for AY 2026–27:
 4. **Step 4 - Regime Selector & E-File:** Compare Old vs New regime side-by-side, generate JSON, and submit with instant Aadhaar OTP e-verification!`,
         actions: [
           { label: "🚀 Launch Self ITR Filing Wizard", nav: "/dashboard", primary: true },
-          { label: "👨‍💼 Prefer a CA to Do It? Hire CA", nav: "/agent/hire" },
+          { label: "👨‍💼 Prefer a Tax Agent to Do It? Hire Agent", nav: "/agent/hire" },
         ],
       };
     }
@@ -696,8 +714,8 @@ Our Self-Filing Wizard is **100% Free** for AY 2026–27:
 • **Self ITR Filing Wizard:** **100% FREE (₹0)**
   No charges for salaried, single house property, and interest income returns.
 
-• **Expert CA-Assisted Filing:** **Flat ₹1,499** (+ applicable GST)
-  Includes dedicated Chartered Accountant assignment, capital gains calculation, maximum tax savings review, and **1 full year of free notice assistance**.
+• **Agent-Assisted Filing:** **Flat ₹1,499** (+ applicable GST)
+  Includes dedicated Tax Agent assignment, capital gains calculation, maximum tax savings review, and **1 full year of free notice assistance**.
 
 • **Free Taxpayer Tools:** **100% FREE**
   PAN verification, Aadhaar link status check, and monthly CIBIL credit report tracking are always free with zero score impact!
@@ -705,7 +723,7 @@ Our Self-Filing Wizard is **100% Free** for AY 2026–27:
 • **Coupons:** Promotional discount coupons can be applied directly on the payment checkout page.`,
         actions: [
           { label: "🚀 Start Free Self-Filing", nav: "/dashboard" },
-          { label: "✨ Hire an Expert CA (₹1,499)", nav: "/agent/hire", primary: true },
+          { label: "✨ Hire a Tax Agent (₹1,499)", nav: "/agent/hire", primary: true },
         ],
       };
     }
@@ -713,16 +731,16 @@ Our Self-Filing Wizard is **100% Free** for AY 2026–27:
     // C. Hire a CA on our portal
     if (q.includes("hire") || q.includes("ca") || q.includes("chartered accountant") || q.includes("expert") || q.includes("agent") || q.includes("assisted")) {
       return {
-        text: `👨‍💼 **Hire an Expert CA on TiQTAX Portal:**
+        text: `👨‍💼 **Hire a Tax Agent on TiQTAX Portal:**
 
 If you have complex salary structures, capital gains, freelancing income, or simply want zero paperwork:
-• **Assigned CA:** A verified, senior Chartered Accountant is assigned to your account.
-• **1-on-1 Chat:** Direct private messaging with your CA to upload documents and ask questions.
-• **Max Deductions:** Your CA audits every legal exemption under 80C, 80D, 80CCD, and HRA.
+• **Assigned Tax Agent:** A verified, senior Tax Agent is assigned to your account.
+• **1-on-1 Chat:** Direct private messaging with your Tax Agent to upload documents and ask questions.
+• **Max Deductions:** Your Tax Agent audits every legal exemption under 80C, 80D, 80CCD, and HRA.
 • **Notice Shield:** 1 year of free legal assistance if the Income Tax Department sends any inquiry.
 • **Price:** Flat ₹1,499.`,
         actions: [
-          { label: "✨ Hire an Expert CA Now (₹1,499)", nav: "/agent/hire", primary: true },
+          { label: "✨ Hire a Tax Agent Now (₹1,499)", nav: "/agent/hire", primary: true },
           { label: "📞 Request Instant 2-Min Callback", callbackForm: true },
         ],
       };
@@ -750,11 +768,11 @@ If you have complex salary structures, capital gains, freelancing income, or sim
 
 Received a notice from the Income Tax Department? Our portal has a dedicated Notices section:
 • **Section 143(1) Intimations:** Review tax demands or refund adjustments.
-• **Section 139(9) Defective Returns:** Upload the notice; our CA team rectifies missing schedules and files the corrected response within the 15-day window.
+• **Section 139(9) Defective Returns:** Upload the notice; our Tax Agent team rectifies missing schedules and files the corrected response within the 15-day window.
 • **Section 142(1) Inquiries:** Our CAs draft formal legal responses with supporting documentation.`,
         actions: [
           { label: "🏛️ Open Portal Notices Hub", nav: "/notices", primary: true },
-          { label: "👨‍💼 Assign Notice to a CA", nav: "/agent/hire" },
+          { label: "👨‍💼 Assign Notice to a Tax Agent", nav: "/agent/hire" },
         ],
       };
     }
@@ -783,7 +801,7 @@ Located on our landing page and dashboard:
 
 • **Account Login:** You can log in using your registered Email / Mobile or PAN credentials.
 • **Security & Encryption:** TiQTAX uses 256-bit bank-grade SSL encryption. We are CBDT and ERI compliant. Your financial data is strictly confidential and never shared.
-• **CA Firm Portal:** If you are a CA firm administrator or staff, use the dedicated CA Login portal.`,
+• **Tax Agent Portal:** If you are a Tax Agent administrator or staff, use the dedicated Tax Agent Login portal.`,
         actions: [
           { label: "🔐 Portal Login", nav: "/login", primary: true },
           { label: "📝 Register Free Account", nav: "/register" },
@@ -805,10 +823,10 @@ Leave your 10-digit mobile number below and a qualified portal tax specialist wi
     return {
       text: `🤖 **TiQTAX AI Tax & Portal Helpdesk:**
 
-I can assist with all portal features as well as expert CA advice:
-• 📋 **18 Key CA Questions:** Multiple employers, capital gains, crypto, rental property, foreign assets & 44AD
+I can assist with all portal features as well as expert Tax Agent advice:
+• 📋 **18 Key Tax Questions:** Multiple employers, capital gains, crypto, rental property, foreign assets & 44AD
 • 🚀 **Self-Filing Wizard:** 4-step e-filing for ITR-1 & ITR-2 (100% Free)
-• 👨‍💼 **Expert CA Assistance:** Dedicated CA filing (Flat ₹1,499)
+• 👨‍💼 **Tax Agent Assistance:** Dedicated Tax Agent filing (Flat ₹1,499)
 • 📄 **Form 16 OCR Scanner:** Auto-populates salary and deductions
 • 🏛️ **ITD Notices Hub:** Resolves 143(1), 139(9), and 142(1) notices
 • 🔍 **Free Tools:** PAN verification, Aadhaar link status & CIBIL score
@@ -883,7 +901,7 @@ What would you like to explore?`,
 A TiQTAX tax specialist will call you at **+91 ${clean}** within 2 minutes to assist with your filing.`,
           actions: [
             { label: "🚀 Go to Self-Filing Portal", nav: "/dashboard" },
-            { label: "👨‍💼 View CA Panel", nav: "/agent/hire" },
+            { label: "👨‍💼 View Tax Agent Panel", nav: "/agent/hire" },
           ],
         },
       ]);
@@ -896,13 +914,18 @@ A TiQTAX tax specialist will call you at **+91 ${clean}** within 2 minutes to as
     setCallbackPhone("");
   };
 
+  // Admin/CA staff know how the portal works, so do not display the chatbot on admin pages
+  if (isAdminRoute || (isStaffUser && (location.pathname.includes("ca-") || location.pathname.includes("admin")))) {
+    return null;
+  }
+
   return (
     <div className="tiq-bot-launcher-wrap">
       {/* ── Floating Teaser Bubble (when closed) ── */}
       {!isOpen && showTeaser && (
         <div className="tiq-bot-teaser" onClick={() => setIsOpen(true)}>
           <span style={{ fontSize: "16px" }}>👋</span>
-          <span>Have tax filing or CA questions? <strong>Ask TiQ Bot</strong></span>
+          <span>Have tax filing or Tax Agent questions? <strong>Ask TiQ Bot</strong></span>
           <button
             className="tiq-bot-teaser-close"
             onClick={(e) => {
@@ -944,10 +967,10 @@ A TiQTAX tax specialist will call you at **+91 ${clean}** within 2 minutes to as
                 <span className="tiq-bot-status-dot" />
               </div>
               <div>
-                <div className="tiq-bot-title">TiQTAX Portal & CA Assistant</div>
+                <div className="tiq-bot-title">TiQTAX Portal & Tax Agent Assistant</div>
                 <div className="tiq-bot-subtitle">
                   <Lock size={11} color="#10b981" />
-                  <span>Verified CA Advice & Portal Support</span>
+                  <span>Verified Tax Agent Advice & Portal Support</span>
                 </div>
               </div>
             </div>
@@ -980,7 +1003,7 @@ A TiQTAX tax specialist will call you at **+91 ${clean}** within 2 minutes to as
           {/* Prepared Capabilities Ribbon */}
           <div className="tiq-bot-showcase-bar">
             <ShieldCheck size={13} />
-            <span>CA Pre-Filing Diagnostic & TiQTAX Services</span>
+            <span>Tax Pre-Filing Diagnostic & TiQTAX Services</span>
           </div>
 
           {/* Messages Scroll Area */}

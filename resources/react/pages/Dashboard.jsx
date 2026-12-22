@@ -17,6 +17,7 @@ import TaxDeductionsStep from "../components/TaxDeductionsStep";
 import SelectRegimeStep from "../components/SelectRegimeStep";
 import NoticesSection from "../components/NoticesSection";
 import { generateItrJson } from "../utils/itrJsonGenerator";
+import { buildComputationStatementHtml } from "../utils/computationPdfGenerator";
 import { extractPdfText, parseForm16Text, parseForm26asText, verifyForm16, verifyForm26as, getSampleForm16Text, getSampleForm26asText } from "../utils/documentParser";
 import { computeTax } from "../utils/taxEngine";
 import Form16UploadStep from "../components/Form16UploadStep";
@@ -25,6 +26,9 @@ import PastItrHistoryModal from "../components/PastItrHistoryModal";
 import NotificationCenter from "../components/NotificationCenter";
 import UrgentReminderBanner from "../components/UrgentReminderBanner";
 import RemindersSummaryCard from "../components/RemindersSummaryCard";
+import TaxInvoiceModal from "../components/TaxInvoiceModal";
+import UserGuidelinesModal from "../components/UserGuidelinesModal";
+import html2pdf from "html2pdf.js";
 import logo from "../../../public/LOGO1.png";
 
 /* ─────────────────────────── helpers ─────────────────────────── */
@@ -90,7 +94,7 @@ function Step1ComparisonTable() {
 export default function Dashboard() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const assessmentYear = params.get("assessment_year") || "2026-27";
+  const assessmentYear = params.get("assessment_year") || localStorage.getItem("assessment_year") || "2025-26";
   const userPan = localStorage.getItem("user_pan") ||
     (() => { try { return JSON.parse(localStorage.getItem("user") || "{}").pan; } catch { return null; } })();
   const currentUser = (() => {
@@ -124,39 +128,19 @@ export default function Dashboard() {
   // Selected Tax Regime ('new' | 'old' | null - requires conscious user selection)
   const [chosenRegime, setChosenRegime] = useState(null);
 
-  // Editable Tax Data
-  const [incomeData, setIncomeData] = useState(() => {
-    try {
-      const u = JSON.parse(localStorage.getItem("user") || "{}");
-      if (u.email === "test@tiqtax.in" || u.name === "Test Customer") {
-        return {
-          salary: 0,
-          interest: 0,
-          dividend: 0,
-          employerName: "",
-          houseProperty: 0,
-          stcg: 0,
-          ltcg: 0,
-          stcgSaleValue: 0,
-          stcgCost: 0,
-          ltcgSaleValue: 0,
-          ltcgCost: 0,
-        };
-      }
-    } catch { }
-    return {
-      salary: 1250000,
-      interest: 42700,
-      dividend: 8400,
-      employerName: "TechCorp Solutions Pvt Ltd",
-      houseProperty: 0,
-      stcg: 40000,
-      ltcg: 65000,
-      stcgSaleValue: 150000,
-      stcgCost: 110000,
-      ltcgSaleValue: 320000,
-      ltcgCost: 255000,
-    };
+  // Editable Tax Data (populated from real API data, zero static defaults)
+  const [incomeData, setIncomeData] = useState({
+    salary: 0,
+    interest: 0,
+    dividend: 0,
+    employerName: "",
+    houseProperty: 0,
+    stcg: 0,
+    ltcg: 0,
+    stcgSaleValue: 0,
+    stcgCost: 0,
+    ltcgSaleValue: 0,
+    ltcgCost: 0,
   });
 
   const [deductionData, setDeductionData] = useState({
@@ -436,6 +420,7 @@ export default function Dashboard() {
   // Document Vault Modal & Past ITR Filings
   const [showVaultModal, setShowVaultModal] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [showGuidelinesModal, setShowGuidelinesModal] = useState(false);
   const [pastFilings, setPastFilings] = useState([]);
   const [pastFilingsCount, setPastFilingsCount] = useState(0);
 
@@ -477,6 +462,194 @@ export default function Dashboard() {
   // Govt Records Drawer / Modal (AIS & 26AS)
   const [showGovtRecordsModal, setShowGovtRecordsModal] = useState(false);
   const [govtRecordsTab, setGovtRecordsTab] = useState("ais");
+  const [finhubUsername, setFinhubUsername] = useState("");
+  const [finhubPassword, setFinhubPassword] = useState("");
+  const [finhubFy, setFinhubFy] = useState(() => localStorage.getItem("assessment_year") || "2022-23");
+  const [finhubLoading, setFinhubLoading] = useState(false);
+  const [finhubError, setFinhubError] = useState(null);
+  const [finhubResult, setFinhubResult] = useState(() => {
+    try {
+      const saved = localStorage.getItem("finhub_ais_response");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [finhub26asResult, setFinhub26asResult] = useState(() => {
+    try {
+      const saved = localStorage.getItem("finhub_26as_response");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [finhub26asLoading, setFinhub26asLoading] = useState(false);
+  const [finhubItrResult, setFinhubItrResult] = useState(() => {
+    try {
+      const saved = localStorage.getItem("finhub_itr_response");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [finhubItrLoading, setFinhubItrLoading] = useState(false);
+  const [showTaxpayerProfileModal, setShowTaxpayerProfileModal] = useState(false);
+
+  const handleFetchFinhubItr = async (explicitClientId) => {
+    const cid = explicitClientId || localStorage.getItem("finhub_client_id");
+    if (!cid) {
+      setFinhubError("Client ID not found. Please authenticate first.");
+      return;
+    }
+    setFinhubError(null);
+    setFinhubItrLoading(true);
+    try {
+      const resItr = await api.post("/ais/download-itr", {
+        client_id: cid,
+        financial_year: finhubFy,
+      });
+      const liveItr = resItr.data?.response || resItr.data;
+      setFinhubItrResult(liveItr);
+      localStorage.setItem("finhub_itr_response", JSON.stringify(liveItr));
+      setData((prev) => (prev ? { ...prev, finhub_itr: liveItr } : prev));
+    } catch (err) {
+      setFinhubError(
+        err.response?.data?.message ||
+          err.response?.data?.response?.error ||
+          "Failed to fetch filed ITRs."
+      );
+    } finally {
+      setFinhubItrLoading(false);
+    }
+  };
+
+  const handleFetchFinhub26As = async (explicitClientId) => {
+    const cid = explicitClientId || localStorage.getItem("finhub_client_id");
+    if (!cid) {
+      setFinhubError("Client ID not found. Please authenticate first.");
+      return;
+    }
+    setFinhubError(null);
+    setFinhub26asLoading(true);
+    try {
+      const res26as = await api.post("/ais/download-26as", {
+        client_id: cid,
+        financial_year: finhubFy,
+      });
+      const live26as = res26as.data?.response || res26as.data;
+      setFinhub26asResult(live26as);
+      localStorage.setItem("finhub_26as_response", JSON.stringify(live26as));
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              form26as: {
+                ...(prev.form26as || {}),
+                finhub_26as: live26as,
+              },
+            }
+          : prev
+      );
+    } catch (err) {
+      setFinhubError(
+        err.response?.data?.message ||
+          err.response?.data?.response?.error ||
+          "Failed to fetch live Form 26AS data."
+      );
+    } finally {
+      setFinhub26asLoading(false);
+    }
+  };
+
+  const handleFetchFinhubAis = async (e) => {
+    e.preventDefault();
+    if (!finhubUsername.trim() || !finhubPassword) {
+      setFinhubError("Please enter IT portal username and password.");
+      return;
+    }
+    setFinhubError(null);
+    setFinhubLoading(true);
+    try {
+      const clientRes = await api.post("/ais/create-client", {
+        username: finhubUsername.trim(),
+        password: finhubPassword,
+        financial_year: finhubFy,
+      });
+      const cid = clientRes.data?.clientId || clientRes.data?.response?.clientId;
+      if (cid) {
+        localStorage.setItem("finhub_client_id", cid);
+      }
+      const [aisRes, res26as, resItr] = await Promise.all([
+        api.post("/ais/download-ais", {
+          client_id: cid,
+          financial_year: finhubFy,
+          connection_id: clientRes.data?.connection_id,
+        }),
+        api.post("/ais/download-26as", {
+          client_id: cid,
+          financial_year: finhubFy,
+        }).catch((e) => ({ data: { response: e.response?.data?.response || { error: e.response?.data?.message || "26AS fetch failed" } } })),
+        api.post("/ais/download-itr", {
+          client_id: cid,
+          financial_year: finhubFy,
+        }).catch((e) => ({ data: { response: e.response?.data?.response || { error: e.response?.data?.message || "ITR fetch failed" } } })),
+      ]);
+      const live26as = res26as?.data?.response || res26as?.data || null;
+      if (live26as) {
+        setFinhub26asResult(live26as);
+        localStorage.setItem("finhub_26as_response", JSON.stringify(live26as));
+      }
+      const liveItr = resItr?.data?.response || resItr?.data || null;
+      if (liveItr) {
+        setFinhubItrResult(liveItr);
+        localStorage.setItem("finhub_itr_response", JSON.stringify(liveItr));
+      }
+      const liveAis = aisRes.data?.response || aisRes.data;
+      const parsedAis = aisRes.data?.parsed_ais || null;
+      setFinhubResult(liveAis);
+      localStorage.setItem("finhub_ais_response", JSON.stringify(liveAis));
+      if (parsedAis) {
+        const realSalary = (parsedAis.salary_data || []).reduce((a, x) => a + Number(x.gross_salary || 0), 0);
+        const realInterest = (parsedAis.interest_income_data || []).reduce((a, x) => a + Number(x.amount || 0), 0);
+        const realDividend = (parsedAis.dividend_data || []).reduce((a, x) => a + Number(x.amount || 0), 0);
+        setIncomeData({
+          salary: realSalary,
+          interest: realInterest,
+          dividend: realDividend,
+          employerName: parsedAis.salary_data?.[0]?.employer || "",
+          houseProperty: 0,
+          stcg: 0,
+          ltcg: 0,
+          stcgSaleValue: 0,
+          stcgCost: 0,
+          ltcgSaleValue: 0,
+          ltcgCost: 0,
+        });
+      }
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              ais: {
+                ...(prev.ais || {}),
+                ...(parsedAis || {}),
+                finhub_ais: liveAis,
+                ais_json: liveAis?.ais_json || prev.ais?.ais_json,
+                has_real_ais_json: Boolean(liveAis?.ais_json || parsedAis?.has_real_ais_json),
+              },
+            }
+          : prev
+      );
+    } catch (err) {
+      setFinhubError(
+        err.response?.data?.message ||
+          err.response?.data?.response?.error ||
+          "Failed to fetch live AIS data."
+      );
+    } finally {
+      setFinhubLoading(false);
+    }
+  };
 
   // Submit Modal
   const [showSubmitModal, setShowSubmitModal] = useState(false);
@@ -494,6 +667,7 @@ export default function Dashboard() {
   const [paymentCompleted, setPaymentCompleted] = useState(false);
   const [paymentProcessing, setPaymentProcessing] = useState(false);
   const [paymentInfo, setPaymentInfo] = useState(null); // { razorpay_payment_id, amount, paid_at }
+  const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const FILING_FEE = 499; // ₹499 flat filing fee
   const FILING_FEE_GST = Math.round(FILING_FEE * 0.18);
   const FILING_FEE_TOTAL = FILING_FEE + FILING_FEE_GST;
@@ -556,7 +730,7 @@ export default function Dashboard() {
         code: "CAPRO500",
         discount_type: "flat",
         discount_value: 500,
-        description: "Flat ₹500 off on CA Assisted Filing",
+        description: "Flat ₹500 off on Agent Assisted Filing",
       },
       AY2026: {
         code: "AY2026",
@@ -645,7 +819,99 @@ export default function Dashboard() {
       const res = await api.get("/itr/data", { params: { assessment_year: assessmentYear } });
       const d = res.data.data;
       setData(d);
-      if (d?.is_empty_user || isBlankCustomer) {
+        if (d?.ais?.has_real_ais_json || d?.ais?.ais_json || finhubResult?.ais_json) {
+        const realSalary = (d?.ais?.salary_data || []).reduce((a, x) => a + Number(x.gross_salary || 0), 0);
+        const realInterest = (d?.ais?.interest_income_data || []).reduce((a, x) => a + Number(x.amount || 0), 0);
+        const realDividend = (d?.ais?.dividend_data || []).reduce((a, x) => a + Number(x.amount || 0), 0);
+        const cgSummary = d?.ais?.capital_gains_summary || null;
+        let realStcg = Number(cgSummary?.stcg || 0);
+        let realLtcg = Number(cgSummary?.ltcg || 0);
+        let realStcgSale = Number(cgSummary?.stcg_sale_value || 0);
+        let realStcgCost = Number(cgSummary?.stcg_cost || 0);
+        let realLtcgSale = Number(cgSummary?.ltcg_sale_value || 0);
+        let realLtcgCost = Number(cgSummary?.ltcg_cost || 0);
+
+        if (!realStcg && !realLtcg) {
+          // Also parse directly from ais_json SFT-17/18 details if snapshot wasn't re-parsed yet
+          const sftSec = (d?.ais?.ais_json?.sections || finhubResult?.ais_json?.sections || []).find((s) => s.key === "sft");
+          (sftSec?.elements || []).forEach((el) => {
+            const code = el.summary?.[0]?.information_code || "";
+            const title = el.title || "";
+            if ((/sale of/i.test(title) || /^SFT-?1[78]/i.test(code)) && !/Pur|OTU/i.test(code)) {
+              let stS = 0, stC = 0, ltS = 0, ltC = 0;
+              (el.details || []).forEach((det) => {
+                if (det.status && det.status.toLowerCase() !== "active") return;
+                const s = Number(String(det.sales_consideration || 0).replace(/,/g, "")) || 0;
+                const c = Number(String(det.cost_of_acquisition || 0).replace(/,/g, "")) || 0;
+                if (/long/i.test(det.asset_type || "")) { ltS += s; ltC += c; }
+                else { stS += s; stC += c; }
+              });
+              realStcgSale += Math.round(stS);
+              realStcgCost += Math.round(stC);
+              realStcg += Math.round(stS) - Math.round(stC);
+              realLtcgSale += Math.round(ltS);
+              realLtcgCost += Math.round(ltC);
+              realLtcg += Math.round(ltS) - Math.round(ltC);
+            }
+          });
+        }
+
+        // Also enrich from downloaded ITR JSON (download-itr S3 link) if present for this taxpayer
+        const itr2 = d?.finhub_itr?.latest_itr_json?.ITR?.ITR2;
+        const cg23 = itr2?.ScheduleCGFor23;
+        const stcgDtl = cg23?.ShortTermCapGainFor23?.EquityMFonSTT?.[0]?.EquityMFonSTTDtls;
+        const ltcg112A = itr2?.Schedule112A;
+        const osDtl = itr2?.ScheduleOS?.IncOthThanOwnRaceHorse;
+        const intrstPay = itr2?.PartB_TTI?.ComputationOfTaxLiability?.IntrstPay;
+        const schedIt = itr2?.ScheduleIT;
+
+        if (cg23) {
+          realStcg = realStcg || Number(cg23.ShortTermCapGainFor23?.TotalSTCG || 0);
+          realLtcg = realLtcg || Number(cg23.LongTermCapGain23?.TotalLTCG || 0);
+        }
+
+        const itrFileSec = Number(itr2?.PartA_GEN1?.FilingStatus?.ReturnFileSec || 0);
+        const ay4 = Number(String(assessmentYear || "2026-27").slice(0, 4));
+        const dueDate = new Date(`${ay4}-07-31T23:59:59`);
+        if (itrFileSec === 12 || (!itrFileSec && new Date() > dueDate)) {
+          setFilingType("belated");
+          setFilingSection("139(4)");
+        } else if (itrFileSec === 13) {
+          setFilingType("revised");
+          setFilingSection("139(5)");
+        } else if (itrFileSec === 14) {
+          setFilingType("updated");
+          setFilingSection("139(8A)");
+        } else if (itrFileSec === 11) {
+          setFilingType("original");
+          setFilingSection("139(1)");
+        }
+
+        setIncomeData({
+          salary: realSalary || Number(itr2?.ScheduleS?.TotalGrossSalary || 0),
+          interest: realInterest || Number(osDtl?.InterestGross || 0),
+          savingsInterest: Number(osDtl?.IntrstFrmSavingBank || realInterest || 0),
+          fdInterest: Number(osDtl?.IntrstFrmTermDeposit || 0),
+          dividend: realDividend || Number(osDtl?.DividendGross || 0),
+          employerName: d?.ais?.salary_data?.[0]?.employer || itr2?.ScheduleS?.Salaries?.[0]?.NameOfEmployer || "",
+          houseProperty: 0,
+          stcg: realStcg,
+          ltcg: realLtcg,
+          stcgSaleValue: Number(stcgDtl?.FullConsideration || realStcgSale || 0),
+          stcgCost: Number(stcgDtl?.DeductSec48?.TotalDedn || realStcgCost || 0),
+          ltcgSaleValue: Number(ltcg112A?.SaleValue112A || realLtcgSale || 0),
+          ltcgCost: Number(ltcg112A?.Deductions112A || realLtcgCost || 0),
+          interest234A: Number(intrstPay?.IntrstPayUs234A || 0),
+          interest234B: Number(intrstPay?.IntrstPayUs234B || 0),
+          interest234C: Number(intrstPay?.IntrstPayUs234C || 0),
+          lateFee234F: Number(intrstPay?.LateFilingFee234F || 0),
+          selfAssessmentTax: Number(schedIt?.TotalTaxPayments || itr2?.PartB_TTI?.TaxPaid?.TaxesPaid?.SelfAssessmentTax || 0),
+          taxPayments: Array.isArray(schedIt?.TaxPayment) ? schedIt.TaxPayment : [],
+          bankDetails: Array.isArray(itr2?.PartB_TTI?.Refund?.BankAccountDtls?.AddtnlBankDetails)
+            ? itr2.PartB_TTI.Refund.BankAccountDtls.AddtnlBankDetails
+            : [],
+        });
+      } else if (d?.is_empty_user || isBlankCustomer) {
         if (d?.form16 && (d.form16.gross_salary || d.form16.employer_name)) {
           setIncomeData({
             salary: d.form16.gross_salary || 0,
@@ -677,10 +943,17 @@ export default function Dashboard() {
         }
       } else if (d?.form16) {
         setIncomeData({
-          salary: d.form16.gross_salary || 1250000,
-          interest: (d.ais?.interest_income_data || []).reduce((a, x) => a + (x.amount || 0), 0) || 42700,
-          dividend: (d.ais?.other_income_data || []).reduce((a, x) => a + (x.amount || 0), 0) || 8400,
-          employerName: d.form16.employer_name || "TechCorp Solutions Pvt Ltd",
+          salary: d.form16.gross_salary || 0,
+          interest: (d.ais?.interest_income_data || []).reduce((a, x) => a + Number(x.amount || 0), 0),
+          dividend: (d.ais?.other_income_data || []).reduce((a, x) => a + Number(x.amount || 0), 0),
+          employerName: d.form16.employer_name || "",
+          houseProperty: 0,
+          stcg: 0,
+          ltcg: 0,
+          stcgSaleValue: 0,
+          stcgCost: 0,
+          ltcgSaleValue: 0,
+          ltcgCost: 0,
         });
         const hasForm16Deductions = !!(d.form16.deduction_80c || d.form16.deduction_80d || d.form16.hra_exemption);
         if (hasForm16Deductions) {
@@ -742,9 +1015,9 @@ export default function Dashboard() {
   const rawLtcg = Number(incomeData.ltcg || 0);
   const rawSalary = Number(incomeData.salary || 0);
   const rawHp = Math.abs(Number(incomeData.houseProperty || 0));
-  const otherSources = Number(incomeData.interest || 0) + Number(incomeData.dividend || 0) + Number(incomeData.otherIncome || 0) + (rawSalary > 0 ? 720 : 0);
-  const rawGross = rawSalary + otherSources + rawStcg + rawLtcg + (Number(incomeData.houseProperty || 0) > 0 ? Number(incomeData.houseProperty || 0) : 0);
-  const hasCapitalGains = rawStcg > 0 || rawLtcg > 0;
+  const otherSources = Number(incomeData.interest || 0) + Number(incomeData.dividend || 0) + Number(incomeData.otherIncome || 0);
+  const rawGross = rawSalary + otherSources + Math.max(0, rawStcg) + Math.max(0, rawLtcg) + (Number(incomeData.houseProperty || 0) > 0 ? Number(incomeData.houseProperty || 0) : 0);
+  const hasCapitalGains = rawStcg !== 0 || rawLtcg !== 0;
   const hasMultipleProperties = rawHp > 200000;
   const incomeExceedsLimit = rawGross > 5000000;
   const hasForeignAssets = !!(data?.ais?.foreign_assets_flag);
@@ -762,20 +1035,25 @@ export default function Dashboard() {
   const ltcg = isItr2 ? rawLtcg : 0;
   const hpIncome = isItr2 ? Number(incomeData.houseProperty || 0) : 0;
 
-  // Capital Gains: Sec 112A LTCG has ₹1,25,000 exemption limit (Finance Act update)
-  const taxableLtcg = Math.max(0, ltcg - 125000);
-  const totalCapitalGains = stcg + taxableLtcg;
+  // Capital Gains: Sec 70(3) LTCL cannot offset STCG; Sec 70(2) STCL can offset LTCG; Sec 112A has ₹1,25,000 exemption
+  let netStcg = Math.max(0, stcg);
+  let netLtcg = Math.max(0, ltcg);
+  if (stcg < 0 && ltcg > 0) {
+    netLtcg = Math.max(0, ltcg + stcg);
+  }
+  const taxableLtcg = Math.max(0, netLtcg - 125000);
+  const totalCapitalGains = netStcg + netLtcg;
 
   // Special Tax Rates on Capital Gains:
   // STCG u/s 111A = 20%
   // LTCG u/s 112A = 12.5% (above ₹1.25L exemption)
-  const stcgTax = Math.round(stcg * 0.20);
+  const stcgTax = Math.round(netStcg * 0.20);
   const ltcgTax = Math.round(taxableLtcg * 0.125);
   const capitalGainsTax = Math.round((stcgTax + ltcgTax) * 1.04); // including 4% cess
 
   // Unified Gross Total Income (SAME for both regimes)
   const hpPositiveIncome = hpIncome > 0 ? hpIncome : 0;
-  const grossIncome = rawSalary + hpPositiveIncome + otherSources + stcg + ltcg;
+  const grossIncome = rawSalary + hpPositiveIncome + otherSources + netStcg + netLtcg;
 
   // New Regime Deductions & Net Taxable Income (AY 2026-27)
   const newStdDeduction = rawSalary > 0 ? Math.min(rawSalary, 75000) : 0;
@@ -783,35 +1061,49 @@ export default function Dashboard() {
   const totalNewDeductions = newStdDeduction + newEmployerNps;
   const newTaxableIncome = Math.max(0, grossIncome - totalNewDeductions);
 
-  // New Regime Tax (AY 2026-27 under Sec 115BAC)
-  const calcNewTax = (taxableInc) => {
-    const normalTaxable = Math.max(0, taxableInc - stcg - taxableLtcg);
-    let slabTax = 0;
-    if (normalTaxable > 2400000) slabTax += (normalTaxable - 2400000) * 0.30;
-    if (normalTaxable > 2000000) slabTax += Math.min(normalTaxable - 2000000, 400000) * 0.25;
-    if (normalTaxable > 1600000) slabTax += Math.min(normalTaxable - 1600000, 400000) * 0.20;
-    if (normalTaxable > 1200000) slabTax += Math.min(normalTaxable - 1200000, 400000) * 0.15;
-    if (normalTaxable > 800000) slabTax += Math.min(normalTaxable - 800000, 400000) * 0.10;
-    if (normalTaxable > 400000) slabTax += Math.min(normalTaxable - 400000, 400000) * 0.05;
+  // New Regime Tax Breakdown (AY 2026-27 under Sec 115BAC)
+  const computeNewTaxBreakdown = (taxableInc) => {
+    const normalTaxable = Math.max(0, taxableInc - netStcg - netLtcg);
+    let slabTaxBeforeRebate = 0;
+    if (normalTaxable > 2400000) slabTaxBeforeRebate += (normalTaxable - 2400000) * 0.30;
+    if (normalTaxable > 2000000) slabTaxBeforeRebate += Math.min(normalTaxable - 2000000, 400000) * 0.25;
+    if (normalTaxable > 1600000) slabTaxBeforeRebate += Math.min(normalTaxable - 1600000, 400000) * 0.20;
+    if (normalTaxable > 1200000) slabTaxBeforeRebate += Math.min(normalTaxable - 1200000, 400000) * 0.15;
+    if (normalTaxable > 800000) slabTaxBeforeRebate += Math.min(normalTaxable - 800000, 400000) * 0.10;
+    if (normalTaxable > 400000) slabTaxBeforeRebate += Math.min(normalTaxable - 400000, 400000) * 0.05;
 
-    // Rebate 87A (New Regime threshold: ₹12,00,000)
-    if (taxableInc <= 1200000) {
+    // Rebate 87A (New Regime threshold: ₹12,00,000 on normal-rate AggregateIncome)
+    let slabTax = slabTaxBeforeRebate;
+    if (normalTaxable <= 1200000) {
       slabTax = 0;
-    } else if (taxableInc <= 1275000) {
-      const excess = taxableInc - 1200000;
+    } else if (normalTaxable <= 1275000) {
+      const excess = normalTaxable - 1200000;
       if (slabTax > excess) slabTax = excess;
     }
+    const rebate87a = Math.max(0, slabTaxBeforeRebate - slabTax);
 
-    const baseTax = slabTax + (stcg * 0.20) + (taxableLtcg * 0.125);
+    const capGainsBase = (netStcg * 0.20) + (taxableLtcg * 0.125);
+    const baseTax = slabTax + capGainsBase;
     let surcharge = 0;
     if (taxableInc > 20000000) surcharge = baseTax * 0.25;
     else if (taxableInc > 10000000) surcharge = baseTax * 0.15;
     else if (taxableInc > 5000000) surcharge = baseTax * 0.10;
 
     const cess = (baseTax + surcharge) * 0.04;
-    return Math.round(baseTax + surcharge + cess);
+    return {
+      normalTaxable,
+      slabTaxBeforeRebate: Math.round(slabTaxBeforeRebate),
+      rebate87a: Math.round(rebate87a),
+      slabTaxAfterRebate: Math.round(slabTax),
+      capGainsBase: Math.round(capGainsBase),
+      baseTax: Math.round(baseTax),
+      surcharge: Math.round(surcharge),
+      cess: Math.round(cess),
+      totalTax: Math.round(baseTax + surcharge + cess),
+    };
   };
-  const newTaxLiability = calcNewTax(newTaxableIncome);
+  const newTaxBreakdown = computeNewTaxBreakdown(newTaxableIncome);
+  const newTaxLiability = newTaxBreakdown.totalTax;
 
   // Old Regime Deductions & Net Taxable Income
   const oldStdDeduction = rawSalary > 0 ? Math.min(rawSalary, 50000) : 0;
@@ -825,7 +1117,10 @@ export default function Dashboard() {
   const oldSec80g = Number(deductionData.sec80g || 0);
   const oldSec24b = Math.min(Number(deductionData.sec24b || (hpIncome < 0 ? Math.abs(hpIncome) : 0)), 200000);
   const isSeniorTaxpayer = data?.taxpayer?.category === "SeniorCitizen" || data?.taxpayer?.category === "SuperSeniorCitizen";
-  const oldSec80tta = Math.min(Number(incomeData.interest || 0), isSeniorTaxpayer ? 50000 : 10000);
+  const oldSec80tta = Math.min(
+    isSeniorTaxpayer ? Number(incomeData.interest || 0) : Number(incomeData.savingsInterest ?? incomeData.interest ?? 0),
+    isSeniorTaxpayer ? 50000 : 10000
+  );
 
   const totalOldDeductions = oldStdDeduction
     + oldPt
@@ -840,17 +1135,19 @@ export default function Dashboard() {
     + oldSec80tta;
   const oldTaxableIncome = Math.max(0, grossIncome - totalOldDeductions);
 
-  const calcOldTax = (taxableInc) => {
-    const normalTaxable = Math.max(0, taxableInc - stcg - taxableLtcg);
-    let slabTax = 0;
-    if (normalTaxable > 1000000) slabTax += (normalTaxable - 1000000) * 0.30;
-    if (normalTaxable > 500000) slabTax += Math.min(normalTaxable - 500000, 500000) * 0.20;
-    if (normalTaxable > 250000) slabTax += Math.min(normalTaxable - 250000, 250000) * 0.05;
+  const computeOldTaxBreakdown = (taxableInc) => {
+    const normalTaxable = Math.max(0, taxableInc - netStcg - netLtcg);
+    let slabTaxBeforeRebate = 0;
+    if (normalTaxable > 1000000) slabTaxBeforeRebate += (normalTaxable - 1000000) * 0.30;
+    if (normalTaxable > 500000) slabTaxBeforeRebate += Math.min(normalTaxable - 500000, 500000) * 0.20;
+    if (normalTaxable > 250000) slabTaxBeforeRebate += Math.min(normalTaxable - 250000, 250000) * 0.05;
 
     // Rebate 87A (Old Regime threshold: ₹5,00,000)
-    if (taxableInc <= 500000) slabTax = 0;
+    const slabTax = taxableInc <= 500000 ? 0 : slabTaxBeforeRebate;
+    const rebate87a = Math.max(0, slabTaxBeforeRebate - slabTax);
 
-    const baseTax = slabTax + (stcg * 0.20) + (taxableLtcg * 0.125);
+    const capGainsBase = (netStcg * 0.20) + (taxableLtcg * 0.125);
+    const baseTax = slabTax + capGainsBase;
     let surcharge = 0;
     if (taxableInc > 50000000) surcharge = baseTax * 0.37;
     else if (taxableInc > 20000000) surcharge = baseTax * 0.25;
@@ -858,26 +1155,97 @@ export default function Dashboard() {
     else if (taxableInc > 5000000) surcharge = baseTax * 0.10;
 
     const cess = (baseTax + surcharge) * 0.04;
-    return Math.round(baseTax + surcharge + cess);
+    return {
+      normalTaxable,
+      slabTaxBeforeRebate: Math.round(slabTaxBeforeRebate),
+      rebate87a: Math.round(rebate87a),
+      slabTaxAfterRebate: Math.round(slabTax),
+      capGainsBase: Math.round(capGainsBase),
+      baseTax: Math.round(baseTax),
+      surcharge: Math.round(surcharge),
+      cess: Math.round(cess),
+      totalTax: Math.round(baseTax + surcharge + cess),
+    };
   };
-  const oldTaxLiability = calcOldTax(oldTaxableIncome);
+  const oldTaxBreakdown = computeOldTaxBreakdown(oldTaxableIncome);
+  const oldTaxLiability = oldTaxBreakdown.totalTax;
 
-  // TDS Credit: prefer extracted Form 26AS credit, fallback to Form 16, then backend AIS summary
-  const totalTdsCredit = (form26asFile?.parsed?.totalTdsCredit) || (form16File?.parsed?.totalTdsDeducted) || (data?.summary?.total_tds_credit) || 120110;
+  // TDS Credit: prefer extracted Form 26AS credit, fallback to Form 16, then AIS salary/other TDS, then backend summary
+  const aisSalaryTds = (data?.ais?.salary_data || []).reduce((acc, s) => acc + Number(s.tds_deducted || 0), 0);
+  const aisOtherTds = (data?.ais?.tds_data || []).reduce((acc, t) => {
+    const amt = Number(t.amount_paid || 0);
+    const tds = Number(t.tds_deducted || 0);
+    return acc + (tds !== amt ? tds : 0);
+  }, 0);
+  const aisTdsTotal = aisSalaryTds + aisOtherTds;
+  const totalTdsCredit =
+    form26asFile?.parsed?.totalTdsCredit ||
+    form16File?.parsed?.totalTdsDeducted ||
+    aisTdsTotal ||
+    data?.summary?.total_tds_credit ||
+    0;
 
   // Active Choice
   const effectiveRegime = chosenRegime || (newTaxLiability <= oldTaxLiability ? "new" : "old");
   const activeTax = effectiveRegime === "new" ? newTaxLiability : oldTaxLiability;
+  const activeTaxBreakdown = effectiveRegime === "new" ? newTaxBreakdown : oldTaxBreakdown;
+  const activeTotalDeductions = effectiveRegime === "new" ? totalNewDeductions : totalOldDeductions;
+  const activeTaxableIncome = effectiveRegime === "new" ? newTaxableIncome : oldTaxableIncome;
   const recommendedRegime = newTaxLiability <= oldTaxLiability ? "new" : "old";
+  const regimeSavings = Math.abs(newTaxLiability - oldTaxLiability);
 
-  // Filing type adjustments (Late fee u/s 234F & Updated return additional tax u/s 140B)
-  const lateFee234f = filingType === "belated" ? (grossIncome > 500000 ? 5000 : 1000) : 0;
+  // Unified statement helper for both PDF modal preview & HTML download
+  const getComputationStatementMeta = () => {
+    const tp = data?.taxpayer || {};
+    const filingTypeLabel = filingType === 'belated' ? 'Belated Return u/s 139(4)'
+      : filingType === 'updated' ? `Updated Return (ITR-U) u/s 139(8A) (${itruReason || 'Income updated'})`
+      : filingType === 'revised' ? `Revised Return u/s 139(5) (Ref Ack: ${revisedAckNo || '–'})`
+      : 'Original Return u/s 139(1)';
+    const deductionsList = effectiveRegime === 'old'
+      ? [
+          { label: "Standard Deduction u/s 16(ia)", amount: oldStdDeduction },
+          ...(oldPt > 0 ? [{ label: "Professional Tax u/s 16(iii)", amount: oldPt }] : []),
+          ...(oldHra > 0 ? [{ label: "HRA Exemption u/s 10(13A)", amount: oldHra }] : []),
+          ...(oldSec24b > 0 ? [{ label: "Home Loan Interest u/s 24(b)", amount: oldSec24b }] : []),
+          { label: "Section 80C (LIC / PPF / ELSS / EPF)", amount: oldSec80c },
+          ...(oldSec80ccd1b > 0 ? [{ label: "Section 80CCD(1B) (NPS Self)", amount: oldSec80ccd1b }] : []),
+          ...(oldEmployerNps > 0 ? [{ label: "Section 80CCD(2) (Employer NPS)", amount: oldEmployerNps }] : []),
+          { label: "Section 80D (Health Insurance)", amount: oldSec80d },
+          ...(oldSec80e > 0 ? [{ label: "Section 80E (Education Loan Interest)", amount: oldSec80e }] : []),
+          ...(oldSec80g > 0 ? [{ label: "Section 80G (Donations)", amount: oldSec80g }] : []),
+          { label: isSeniorTaxpayer ? "Section 80TTB (Senior Savings/FD Interest)" : "Section 80TTA (Savings Interest)", amount: oldSec80tta },
+        ]
+      : [
+          { label: "Standard Deduction u/s 115BAC", amount: newStdDeduction },
+          ...(newEmployerNps > 0 ? [{ label: "Employer NPS Contribution u/s 80CCD(2)", amount: newEmployerNps }] : []),
+        ];
+    return {
+      name: tp.name || currentUser?.name || "Taxpayer",
+      pan: tp.pan || userPan || "–",
+      email: tp.email || currentUser?.email || "–",
+      phone: tp.phone || currentUser?.phone || "–",
+      dob: tp.dob || "–",
+      category: tp.category || "Individual (Below 60 Yrs)",
+      residentialStatus: tp.residential_status || "Resident & Ordinarily Resident (ROR)",
+      employerName: incomeData.employerName || form16File?.parsed?.employerName || data?.form16?.employer_name || "–",
+      filingTypeLabel,
+      regimeLabel: effectiveRegime === "new" ? "New Tax Regime (Sec 115BAC)" : "Old Tax Regime",
+      deductionsList,
+    };
+  };
+
+  // Filing type adjustments (Late fee u/s 234F, Interest u/s 234A/B/C, Updated return u/s 140B, & Self-Assessment Tax)
+  const lateFee234f = Number(incomeData.lateFee234F || 0) || (filingType === "belated" ? (grossIncome > 500000 ? 5000 : 1000) : 0);
+  const interest234Total = Number(incomeData.interest234A || 0) + Number(incomeData.interest234B || 0) + Number(incomeData.interest234C || 0);
+  const selfAssessmentPaid = Number(incomeData.selfAssessmentTax || 0);
+  const advanceTaxPaid = Number(incomeData.advanceTax || 0);
+  const totalAllTaxesPaid = totalTdsCredit + selfAssessmentPaid + advanceTaxPaid;
   const itruAdditionalTax = filingType === "updated"
     ? Math.round(itruWindow === "within_12m" ? activeTax * 0.25 : itruWindow === "between_12_24m" ? activeTax * 0.5 : activeTax * 0.6)
     : 0;
-  const totalTaxWithAdditions = activeTax + lateFee234f + itruAdditionalTax;
-  const activeRefund = Math.max(0, totalTdsCredit - totalTaxWithAdditions);
-  const activePayable = Math.max(0, totalTaxWithAdditions - totalTdsCredit);
+  const totalTaxWithAdditions = activeTax + lateFee234f + interest234Total + itruAdditionalTax;
+  const activeRefund = Math.max(0, totalAllTaxesPaid - totalTaxWithAdditions);
+  const activePayable = Math.max(0, totalTaxWithAdditions - totalAllTaxesPaid);
 
   /* ── Submit Handler ── */
   const handleSubmitReturn = async () => {
@@ -927,17 +1295,50 @@ export default function Dashboard() {
 
   /* ── Generate & Download Official JSON ── */
   const getOfficialJson = () => {
+    const filingSecCode = filingSection === "139(4)" ? 12 : filingSection === "139(5)" ? 13 : filingSection === "139(8A)" ? 14 : 11;
+    const interestList = data?.ais?.interest_income_data || [];
+    let savingsInt = 0;
+    let fdInt = 0;
+    if (interestList.length > 0) {
+      interestList.forEach((row) => {
+        const amt = Number(row.amount || 0);
+        if (/saving|sb|80tta/i.test(`${row.type || ""} ${row.account_type || ""} ${row.info_code || ""}`)) {
+          savingsInt += amt;
+        } else {
+          fdInt += amt;
+        }
+      });
+    } else {
+      savingsInt = Number(incomeData.savingsInterest ?? incomeData.interest ?? 0);
+      fdInt = Number(incomeData.fdInterest ?? 0);
+    }
+
     return generateItrJson({
       taxpayer: data?.taxpayer,
+      taxProfile: data?.tax_profile,
+      aisJson: finhubResult?.ais_json || data?.ais?.ais_json,
+      aisData: data?.ais,
+      form16: form16File?.parsed || data?.form16,
+      latestItr2: data?.finhub_itr?.latest_itr_json?.ITR?.ITR2 || null,
       assessmentYear,
       selectedItrForm,
-      chosenRegime,
-      incomeData,
+      chosenRegime: chosenRegime || "new",
+      filingSection: filingSecCode,
+      incomeData: {
+        ...incomeData,
+        savingsInterest: savingsInt,
+        fdInterest: fdInt,
+      },
       deductionData,
-      activeTax,
-      activeRefund,
-      activePayable,
       totalTdsCredit,
+      taxPayments: incomeData.taxPayments || [],
+      bankDetails: incomeData.bankDetails || [],
+      interestPay: {
+        IntrstPayUs234A: Number(incomeData.interest234A || 0),
+        IntrstPayUs234B: Number(incomeData.interest234B || 0),
+        IntrstPayUs234C: Number(incomeData.interest234C || 0),
+        LateFilingFee234F: lateFee234f,
+      },
     });
   };
 
@@ -953,104 +1354,55 @@ export default function Dashboard() {
   };
 
   /* ── Generate & Download Tax Computation PDF ── */
+  const getComputationPdfHtml = () => {
+    const meta = getComputationStatementMeta();
+    return buildComputationStatementHtml({
+      itrJson: getOfficialJson(),
+      aisData: data?.ais || null,
+      aisJson: finhubResult?.ais_json || data?.ais?.ais_json || null,
+      incomeData,
+      activeTaxBreakdown,
+      effectiveRegime,
+      newTaxLiability,
+      oldTaxLiability,
+      assessmentYear,
+      selectedItrForm,
+      filingTypeLabel: meta.filingTypeLabel,
+      deductionsList: meta.deductionsList,
+      activeTotalDeductions,
+      paymentInfo,
+    });
+  };
+
   const downloadPdf = () => {
-    const tp = data?.taxpayer || {};
-    const pan = tp.pan || userPan || 'ABCDE1234F';
-    const name = tp.name || 'Taxpayer';
-    const now = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
-    const regime = chosenRegime === 'new' ? 'New Tax Regime (Sec 115BAC)' : 'Old Tax Regime';
-    const filingTypeName = filingType === 'belated' ? 'Belated Return u/s 139(4)'
-      : filingType === 'updated' ? `Updated Return (ITR-U) u/s 139(8A) (${itruReason || 'Income updated'})`
-        : filingType === 'revised' ? `Revised Return u/s 139(5) (Ref Ack: ${revisedAckNo || '–'})`
-          : 'Original Return u/s 139(1)';
-    const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/>
-<title>Tax Computation Statement – ${pan}</title>
-<style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: 'Arial', sans-serif; color: #1e293b; font-size: 13px; line-height: 1.5; }
-  .page { max-width: 800px; margin: 0 auto; padding: 40px; }
-  .header { text-align: center; border-bottom: 3px solid #0b3d91; padding-bottom: 18px; margin-bottom: 24px; }
-  .header .dept { font-size: 11px; font-weight: 700; color: #64748b; letter-spacing: 2px; text-transform: uppercase; }
-  .header h1 { font-size: 20px; font-weight: 900; color: #0b3d91; margin: 6px 0 4px; }
-  .header .sub { font-size: 13px; color: #475569; }
-  .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 32px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px 20px; margin-bottom: 20px; font-size: 13px; }
-  .meta-grid .label { color: #64748b; }
-  .meta-grid .value { font-weight: 700; color: #0f172a; }
-  .section { margin-bottom: 20px; }
-  .section-title { font-size: 13px; font-weight: 800; color: #0b3d91; border-left: 4px solid #0b3d91; padding-left: 10px; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  table th { background: #0b3d91; color: #fff; padding: 8px 12px; text-align: left; font-weight: 700; }
-  table td { padding: 8px 12px; border-bottom: 1px solid #f1f5f9; }
-  table tr:nth-child(even) td { background: #f8fafc; }
-  .amount { text-align: right; font-weight: 600; }
-  .total-row td { font-weight: 800; background: #eff6ff !important; color: #1e3a8a; font-size: 14px; }
-  .result-box { border-radius: 10px; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
-  .refund { background: #ecfdf5; border: 2px solid #86efac; }
-  .payable { background: #fff1f2; border: 2px solid #fca5a5; }
-  .result-label { font-weight: 800; font-size: 15px; }
-  .result-amount { font-size: 26px; font-weight: 900; }
-  .refund .result-label, .refund .result-amount { color: #15803d; }
-  .payable .result-label, .payable .result-amount { color: #be123c; }
-  .payment-badge { background: #ecfdf5; border: 1px solid #86efac; border-radius: 8px; padding: 10px 16px; font-size: 12px; color: #166534; display: flex; gap: 12px; align-items: center; margin-top: 16px; }
-  .footer { margin-top: 32px; border-top: 1px solid #e2e8f0; padding-top: 14px; font-size: 11px; color: #94a3b8; text-align: center; }
-  @media print { body { background: #fff; } }
-</style></head><body><div class="page">
-  <div class="header">
-    <div class="dept">Income Tax Department – Government of India</div>
-    <h1>Tax Computation Statement</h1>
-    <div class="sub">Assessment Year ${assessmentYear} (Financial Year 2025-26) &nbsp;|&nbsp; Form: ${selectedItrForm}</div>
-  </div>
-  <div class="meta-grid">
-    <div><div class="label">Taxpayer Name</div><div class="value">${name}</div></div>
-    <div><div class="label">PAN Number</div><div class="value" style="color:#0b3d91">${pan}</div></div>
-    <div><div class="label">Assessment Year</div><div class="value">AY ${assessmentYear}</div></div>
-    <div><div class="label">Return Category</div><div class="value">${filingTypeName}</div></div>
-    <div><div class="label">Tax Regime</div><div class="value">${regime}</div></div>
-    <div><div class="label">Return Form</div><div class="value">${selectedItrForm}</div></div>
-    <div><div class="label">Filing Date</div><div class="value">${now}</div></div>
-  </div>
-  <div class="section">
-    <div class="section-title">Income Details</div>
-    <table><thead><tr><th>Head of Income</th><th class="amount">Amount (₹)</th></tr></thead><tbody>
-      <tr><td>Gross Salary Income</td><td class="amount">${Math.round(incomeData.salary).toLocaleString('en-IN')}</td></tr>
-      <tr><td>Interest Income (Savings / FD)</td><td class="amount">${Math.round(incomeData.interest).toLocaleString('en-IN')}</td></tr>
-      <tr><td>Dividend Income</td><td class="amount">${Math.round(incomeData.dividend).toLocaleString('en-IN')}</td></tr>
-      ${isItr2 ? `<tr><td>Short Term Capital Gains (STCG u/s 111A – 20%)</td><td class="amount">${Math.round(incomeData.stcg || 0).toLocaleString('en-IN')}</td></tr><tr><td>Long Term Capital Gains (LTCG u/s 112A – 12.5%)</td><td class="amount">${Math.round(incomeData.ltcg || 0).toLocaleString('en-IN')}</td></tr>` : ''}
-      <tr class="total-row"><td>Gross Total Income</td><td class="amount">₹ ${Math.round(grossIncome).toLocaleString('en-IN')}</td></tr>
-    </tbody></table>
-  </div>
-  ${chosenRegime === 'old' ? `<div class="section"><div class="section-title">Deductions Claimed</div><table><thead><tr><th>Section</th><th class="amount">Amount (₹)</th></tr></thead><tbody>
-    <tr><td>Standard Deduction</td><td class="amount">50,000</td></tr>
-    <tr><td>Section 80C (LIC / PPF / ELSS etc.)</td><td class="amount">${Math.min(Math.round(deductionData.sec80c || 0), 150000).toLocaleString('en-IN')}</td></tr>
-    <tr><td>Section 80D (Health Insurance)</td><td class="amount">${Math.min(Math.round(deductionData.sec80d || 0), 25000).toLocaleString('en-IN')}</td></tr>
-    <tr><td>HRA Exemption</td><td class="amount">${Math.round(deductionData.hra || 0).toLocaleString('en-IN')}</td></tr>
-    <tr><td>Section 80TTA (Savings Interest)</td><td class="amount">${Math.round(Math.min(incomeData.interest || 0, 10000)).toLocaleString('en-IN')}</td></tr>
-    <tr class="total-row"><td>Total Deductions</td><td class="amount">₹ ${Math.round(totalOldDeductions).toLocaleString('en-IN')}</td></tr>
-  </tbody></table></div>` : `<div class="section"><div class="section-title">Standard Deduction (New Regime)</div><table><thead><tr><th>Deduction</th><th class="amount">Amount (₹)</th></tr></thead><tbody><tr><td>Standard Deduction u/s 115BAC</td><td class="amount">75,000</td></tr></tbody></table></div>`}
-  <div class="section">
-    <div class="section-title">Tax Computation</div>
-    <table><thead><tr><th>Description</th><th class="amount">Amount (₹)</th></tr></thead><tbody>
-      <tr><td>Base Tax Liability</td><td class="amount">${Math.round(activeTax).toLocaleString('en-IN')}</td></tr>
-      ${lateFee234f > 0 ? `<tr><td>Late Filing Fee (Sec 234F)</td><td class="amount">${Math.round(lateFee234f).toLocaleString('en-IN')}</td></tr>` : ''}
-      ${itruAdditionalTax > 0 ? `<tr><td>Additional Tax u/s 140B (ITR-U)</td><td class="amount">${Math.round(itruAdditionalTax).toLocaleString('en-IN')}</td></tr>` : ''}
-      ${(lateFee234f > 0 || itruAdditionalTax > 0) ? `<tr style="font-weight:700"><td>Total Tax Liability (Inc. Additions)</td><td class="amount">${Math.round(totalTaxWithAdditions).toLocaleString('en-IN')}</td></tr>` : ''}
-      <tr><td>TDS Deducted / 26AS Credit</td><td class="amount">${Math.round(totalTdsCredit).toLocaleString('en-IN')}</td></tr>
-      ${isItr2 ? `<tr><td>Capital Gains Tax (STCG + LTCG + 4% Cess)</td><td class="amount">${Math.round(capitalGainsTax).toLocaleString('en-IN')}</td></tr>` : ''}
-    </tbody></table>
-    <div class="result-box ${activeRefund > 0 ? 'refund' : 'payable'}">
-      <div class="result-label">${activeRefund > 0 ? '🎉 Net Tax Refund Due to You' : '⚠️ Net Tax Payable via Challan 280'}</div>
-      <div class="result-amount">₹ ${Math.round(activeRefund > 0 ? activeRefund : activePayable).toLocaleString('en-IN')}</div>
-    </div>
-  </div>
-  ${paymentInfo ? `<div class="payment-badge">✅ <div><strong>Filing Fee Paid</strong> – ₹${paymentInfo.amount} on ${new Date(paymentInfo.paid_at || Date.now()).toLocaleDateString('en-IN')} | Txn ID: ${paymentInfo.razorpay_payment_id || paymentInfo.transaction_id || 'VERIFIED'}</div></div>` : ''}
-  <div class="footer">This is a system-generated Tax Computation Statement. Generated on ${now} via TIQTAX &nbsp;|&nbsp; PAN: ${pan} &nbsp;|&nbsp; AY ${assessmentYear}</div>
-</div></body></html>`;
-    const w = window.open('', '_blank', 'width=850,height=1100');
-    if (!w) { alert('Please allow popups to download PDF.'); return; }
-    w.document.write(html);
-    w.document.close();
-    w.focus();
-    setTimeout(() => { w.print(); }, 600);
+    const meta = getComputationStatementMeta();
+    const pan = meta.pan === '–' ? 'ABCDE1234F' : meta.pan;
+    const html = getComputationPdfHtml();
+
+    // Extract <style> and <body> content into a clean fragment so html2pdf renders non-blank pages
+    const styleMatch = html.match(/<style[^>]*>[\s\S]*?<\/style>/i);
+    const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+    const fragmentHtml = `<div style="width:750px;background:#ffffff;color:#111827;font-family:Arial,Helvetica,sans-serif;">${styleMatch ? styleMatch[0] : ''}${bodyMatch ? bodyMatch[1] : html}</div>`;
+
+    const opt = {
+      margin: [8, 8, 8, 8],
+      filename: `Tax_Computation_${pan}_AY${assessmentYear}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, logging: false, scrollX: 0, scrollY: 0, backgroundColor: '#ffffff' },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
+    };
+
+    html2pdf().set(opt).from(fragmentHtml).save().catch((err) => {
+      console.warn("Direct PDF generation failed, falling back to print dialog:", err);
+      const w = window.open('', '_blank', 'width=850,height=1100');
+      if (w) {
+        w.document.write(html);
+        w.document.close();
+        w.focus();
+        setTimeout(() => { w.print(); }, 600);
+      }
+    });
   };
 
   /* ── Razorpay Payment Flow ── */
@@ -1118,7 +1470,9 @@ export default function Dashboard() {
                 amount: dynamicFilingFeeTotal,
                 paid_at: new Date().toISOString(),
                 transaction_id: response.razorpay_payment_id,
+                invoice: verifyData.invoice || null,
               });
+              setShowInvoiceModal(true);
             } else {
               alert('Payment verification failed. Please contact support.');
             }
@@ -1171,7 +1525,9 @@ export default function Dashboard() {
           amount: dynamicFilingFeeTotal,
           paid_at: new Date().toISOString(),
           transaction_id: mockPaymentId,
+          invoice: verifyData.invoice || null,
         });
+        setShowInvoiceModal(true);
       } else {
         alert('Simulation failed: ' + (verifyData.message || 'Unknown error'));
       }
@@ -1196,9 +1552,8 @@ export default function Dashboard() {
     { num: 1, title: "1. Choose ITR Form", desc: "ITR-1 vs ITR-2" },
     { num: 2, title: "2. Form 16 Upload", desc: "Salary & TDS Verify" },
     { num: 3, title: "3. Income Details", desc: "Salary & Interest" },
-    { num: 4, title: "4. Tax Deductions", desc: "80C, 80D, HRA" },
-    { num: 5, title: "5. Select Regime", desc: "New vs Old Tax" },
-    { num: 6, title: "6. Review & Submit", desc: "File to IT Portal" },
+    { num: 4, title: "4. Regime & Deductions", desc: "New/Old & 80C/80D" },
+    { num: 5, title: "5. Review & Submit", desc: "File to IT Portal" },
   ];
 
   return (
@@ -1400,6 +1755,29 @@ export default function Dashboard() {
                 )}
               </button>
 
+              {/* User Guidelines */}
+              <button
+                onClick={() => setShowGuidelinesModal(true)}
+                style={{
+                  background: "linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(139, 92, 246, 0.08) 100%)",
+                  border: "1.5px solid rgba(99, 102, 241, 0.25)",
+                  color: "#4F46E5",
+                  padding: "6px 14px",
+                  borderRadius: "20px",
+                  fontSize: "12px",
+                  fontWeight: "800",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "5px",
+                  transition: "all 0.15s ease",
+                }}
+              >
+                <span style={{ fontSize: "14px" }}>📖</span>
+                <span className="d-none d-sm-inline">User Guidelines</span>
+                <span className="d-inline d-sm-none">Guide</span>
+              </button>
+
               {/* Support */}
               <button
                 onClick={() => setShowContactModal(true)}
@@ -1450,48 +1828,106 @@ export default function Dashboard() {
                   {(taxpayer.name ? taxpayer.name.charAt(0).toUpperCase() : "👤")}
                 </button>
 
-                {showProfileDropdown && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      top: "100%",
-                      right: 0,
-                      marginTop: "8px",
-                      background: "#ffffff",
-                      borderRadius: "14px",
-                      border: "1px solid #e2e8f0",
-                      boxShadow: "0 10px 25px rgba(0,0,0,0.1)",
-                      padding: "12px",
-                      width: "220px",
-                      zIndex: 1000,
-                    }}
-                  >
-                    <div style={{ padding: "6px 8px", borderBottom: "1px solid #f1f5f9" }}>
-                      <div style={{ fontWeight: "800", color: "#0f172a", fontSize: "13px" }}>{taxpayer.name || "Taxpayer"}</div>
-                      <div style={{ fontSize: "11.5px", color: "#64748b" }}>{userPan || taxpayer.pan || "COMPC2233M"}</div>
-                    </div>
-                    <button
-                      onClick={() => { setShowProfileDropdown(false); navigate("/hire-agent"); }}
-                      style={{ width: "100%", background: "none", border: "none", padding: "8px", textAlign: "left", fontSize: "12.5px", color: "#F02186", fontWeight: "700", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}
+                {showProfileDropdown && (() => {
+                  const liveItrData = finhubItrResult || data?.finhub_itr;
+                  const filedItrs = Array.isArray(liveItrData?.filedItrs) ? liveItrData.filedItrs : [];
+                  const aisGen = (finhubResult?.ais_json || data?.ais?.ais_json)?.general_information?.[0] || null;
+                  const profileName = aisGen?.name_of_assessee || taxpayer.name || "Taxpayer";
+                  const profilePan = liveItrData?.panNo || aisGen?.permanent_account_number_pan || userPan || taxpayer.pan || "-";
+                  return (
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: "100%",
+                        right: 0,
+                        marginTop: "8px",
+                        background: "#ffffff",
+                        borderRadius: "14px",
+                        border: "1px solid #e2e8f0",
+                        boxShadow: "0 10px 25px rgba(0,0,0,0.12)",
+                        padding: "12px",
+                        width: "300px",
+                        zIndex: 1000,
+                      }}
                     >
-                      <span>✨</span> Hire an Expert CA
-                    </button>
-                    <button
-                      onClick={() => { setShowProfileDropdown(false); setShowContactModal(true); }}
-                      style={{ width: "100%", background: "none", border: "none", padding: "8px", textAlign: "left", fontSize: "12.5px", color: "#334155", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}
-                    >
-                      <span>💬</span> Help &amp; Support
-                    </button>
-                    <div style={{ borderTop: "1px solid #f1f5f9", marginTop: "4px", paddingTop: "4px" }}>
+                      <div style={{ padding: "6px 8px", borderBottom: "1px solid #f1f5f9" }}>
+                        <div style={{ fontWeight: "800", color: "#0f172a", fontSize: "13.5px" }}>{profileName}</div>
+                        <div style={{ fontSize: "11.5px", color: "#64748b", fontWeight: "600" }}>PAN: {profilePan}</div>
+                        {aisGen?.mobile_number && (
+                          <div style={{ fontSize: "11px", color: "#64748b" }}>{aisGen.mobile_number} · {aisGen.e_mail_address || ""}</div>
+                        )}
+                      </div>
+
+                      {/* Dynamic Filed ITRs Summary inside Taxpayer Popup */}
+                      <div style={{ padding: "8px", borderBottom: "1px solid #f1f5f9" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                          <span style={{ fontSize: "11px", fontWeight: "800", color: "#475569", textTransform: "uppercase" }}>
+                            Filed ITRs ({filedItrs.length})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleFetchFinhubItr()}
+                            disabled={finhubItrLoading}
+                            style={{ background: "none", border: "none", color: "#2563eb", fontSize: "11px", fontWeight: "700", cursor: "pointer", padding: 0 }}
+                          >
+                            {finhubItrLoading ? "Syncing..." : "🔄 Sync"}
+                          </button>
+                        </div>
+                        {filedItrs.length > 0 ? (
+                          <div style={{ display: "flex", flexDirection: "column", gap: "6px", maxHeight: "150px", overflowY: "auto" }}>
+                            {filedItrs.map((itr, idx) => (
+                              <div key={itr.itrId || idx} style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "6px 8px", fontSize: "11.5px" }}>
+                                <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "700", color: "#0f172a" }}>
+                                  <span>{itr.itrForm} · {itr.filingYear}</span>
+                                  <span style={{ color: "#16a34a" }}>{itr.filingType}</span>
+                                </div>
+                                <div style={{ fontSize: "10.5px", color: "#475569" }}>
+                                  Ack: <code>{itr.acknowledgementNo}</code>
+                                </div>
+                                {itr.itrStatus?.[0]?.status && (
+                                  <div style={{ fontSize: "10.5px", color: "#0369a1", marginTop: "2px" }}>
+                                    {itr.itrStatus[0].status} ({itr.itrStatus[0].date})
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: "11px", color: "#64748b" }}>
+                            {liveItrData?.error || "Click Sync to load filed ITRs for this taxpayer."}
+                          </div>
+                        )}
+                      </div>
+
                       <button
-                        onClick={handleLogout}
-                        style={{ width: "100%", background: "none", border: "none", padding: "8px", textAlign: "left", fontSize: "12.5px", color: "#ef4444", fontWeight: "700", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}
+                        onClick={() => { setShowProfileDropdown(false); setShowTaxpayerProfileModal(true); }}
+                        style={{ width: "100%", background: "none", border: "none", padding: "8px", textAlign: "left", fontSize: "12.5px", color: "#2563eb", fontWeight: "700", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}
                       >
-                        <span>🔒</span> Logout
+                        <span>👤</span> View Full Profile &amp; Filed ITRs
                       </button>
+                      <button
+                        onClick={() => { setShowProfileDropdown(false); navigate("/hire-agent"); }}
+                        style={{ width: "100%", background: "none", border: "none", padding: "8px", textAlign: "left", fontSize: "12.5px", color: "#F02186", fontWeight: "700", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}
+                      >
+                        <span>✨</span> Hire a Tax Agent
+                      </button>
+                      <button
+                        onClick={() => { setShowProfileDropdown(false); setShowContactModal(true); }}
+                        style={{ width: "100%", background: "none", border: "none", padding: "8px", textAlign: "left", fontSize: "12.5px", color: "#334155", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}
+                      >
+                        <span>💬</span> Help &amp; Support
+                      </button>
+                      <div style={{ borderTop: "1px solid #f1f5f9", marginTop: "4px", paddingTop: "4px" }}>
+                        <button
+                          onClick={handleLogout}
+                          style={{ width: "100%", background: "none", border: "none", padding: "8px", textAlign: "left", fontSize: "12.5px", color: "#ef4444", fontWeight: "700", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}
+                        >
+                          <span>🔒</span> Logout
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -1553,11 +1989,11 @@ export default function Dashboard() {
           }}>
             <div style={{
               display: "grid",
-              gridTemplateColumns: "repeat(6, minmax(140px, 1fr))",
+              gridTemplateColumns: "repeat(5, minmax(140px, 1fr))",
               gap: "8px",
               alignItems: "center",
               width: "100%",
-              minWidth: "860px",
+              minWidth: "740px",
             }}>
               {STEPS.map((s) => {
                 const isActive = currentStep === s.num;
@@ -1656,6 +2092,93 @@ export default function Dashboard() {
                   AY 2026-27 Active
                 </span>
               </div>
+
+              {/* Real-Time Downloaded AIS Data Banner (prioritized across filing steps) */}
+              {(() => {
+                const liveAis = finhubResult || data?.ais?.finhub_ais;
+                const storedClientId = localStorage.getItem("finhub_client_id");
+                if (!liveAis && !storedClientId) return null;
+                const isSuccess = Boolean(liveAis?.success || liveAis?.aisFile);
+                const isError = Boolean(liveAis?.error && !isSuccess);
+                return (
+                  <div
+                    style={{
+                      background: isSuccess
+                        ? "linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)"
+                        : isError
+                          ? "linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)"
+                          : "#f8fafc",
+                      border: isSuccess
+                        ? "1.5px solid #86efac"
+                        : isError
+                          ? "1.5px solid #fcd34d"
+                          : "1.5px solid #cbd5e1",
+                      borderRadius: "14px",
+                      padding: "16px 20px",
+                      marginBottom: "20px",
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                      <div>
+                        <div style={{ fontSize: "13.5px", fontWeight: "800", color: isSuccess ? "#166534" : isError ? "#92400e" : "#0f172a" }}>
+                          {isSuccess
+                            ? `✅ Real-Time AIS Downloaded (${liveAis.financialYear || finhubFy})`
+                            : isError
+                              ? `⚠️ Live AIS Status: ${liveAis.error}`
+                              : "🔄 Finhub Client Authenticated"}
+                        </div>
+                        <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", fontSize: "12px", color: "#334155", marginTop: "4px" }}>
+                          <span><strong>Client ID:</strong> <code>{liveAis?.clientId || storedClientId || "-"}</code></span>
+                          {liveAis?.panNo && <span><strong>PAN:</strong> {liveAis.panNo}</span>}
+                          {liveAis?.status && <span><strong>Status:</strong> {liveAis.status}</span>}
+                          <span><strong>FY:</strong> {liveAis?.financialYear || finhubFy}</span>
+                          {liveAis?.fileType && <span><strong>Format:</strong> {liveAis.fileType}</span>}
+                          {liveAis?.message && <span><strong>Message:</strong> {liveAis.message}</span>}
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        {liveAis?.aisFile && (
+                          <a
+                            href={liveAis.aisFile}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              background: "#16a34a",
+                              color: "#ffffff",
+                              padding: "7px 14px",
+                              borderRadius: "8px",
+                              fontSize: "12px",
+                              fontWeight: "700",
+                              textDecoration: "none",
+                            }}
+                          >
+                            📄 Download AIS PDF
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGovtRecordsTab("ais");
+                            setShowGovtRecordsModal(true);
+                          }}
+                          style={{
+                            background: "#0f172a",
+                            color: "#ffffff",
+                            border: "none",
+                            padding: "7px 14px",
+                            borderRadius: "8px",
+                            fontSize: "12px",
+                            fontWeight: "700",
+                            cursor: "pointer",
+                          }}
+                        >
+                          {liveAis?.aisFile ? "Preview AIS & JSON" : "View / Retry Live AIS"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Past Filed Return Quick Recall Banner */}
               {pastFilings.length > 0 && (
@@ -1820,7 +2343,7 @@ export default function Dashboard() {
                       {/* PAGE HEADER */}
                       <div style={{ textAlign: "center", marginBottom: "32px" }}>
                         <span style={{ background: "#f1f5f9", color: "#475569", border: "1px solid #e2e8f0", fontWeight: "700", fontSize: "11px", padding: "4px 12px", borderRadius: "20px" }}>
-                          STEP 1 OF 6: RETURN CATEGORY &amp; ITR FORM
+                          STEP 1 OF 5: RETURN CATEGORY &amp; ITR FORM
                         </span>
                         <h3 style={{ fontWeight: "800", color: "#1e293b", marginTop: "10px", marginBottom: "6px" }}>
                           Select Return Category &amp; Form
@@ -2147,7 +2670,7 @@ export default function Dashboard() {
 
                         {/* CARD 3: ITR-3 (Disabled + Coming Soon animation) */}
                         <div
-                          onClick={() => setFormLockNotice("💼 ITR-3 is currently in active development and coming soon! For proprietary business and trading returns, please use our Hire a CA flow.")}
+                          onClick={() => setFormLockNotice("💼 ITR-3 is currently in active development and coming soon! For proprietary business and trading returns, please use our Hire a Tax Agent flow.")}
                           style={{
                             background: "#fafbfc",
                             border: "1.5px dashed #e2e8f0",
@@ -2363,71 +2886,120 @@ export default function Dashboard() {
                   userPan={userPan || taxpayer?.pan || (isBlankCustomer ? "" : "ABCDE1234F")}
                   form16File={form16File}
                   form26asFile={form26asFile}
+                  finhubAis={finhubResult || data?.ais?.finhub_ais}
+                  finhub26as={finhub26asResult || data?.form26as?.finhub_26as}
+                  realAisJson={finhubResult?.ais_json || data?.ais?.ais_json || null}
+                  hasRealAis={Boolean(finhubResult?.ais_json || data?.ais?.ais_json || data?.ais?.has_real_ais_json)}
+                  realInterestList={data?.ais?.interest_income_data || []}
+                  realDividendList={data?.ais?.dividend_data || []}
+                  realCapitalGainsList={data?.ais?.capital_gains_data || []}
+                  realTdsList={data?.ais?.tds_data || []}
+                  realSalaryList={data?.ais?.salary_data || []}
+                  onOpenAisModal={() => {
+                    setGovtRecordsTab("ais");
+                    setShowGovtRecordsModal(true);
+                  }}
                   incomeData={incomeData}
                   setIncomeData={setIncomeData}
                   chosenRegime={chosenRegime}
                   setChosenRegime={setChosenRegime}
+                  stepText="Step 3 of 5: Income Details"
                   isEmptyUser={isBlankCustomer || !!data?.is_empty_user}
+                  continueText="Continue to Regime & Deductions →"
                   onContinue={() => setCurrentStep(4)}
                   onBack={() => setCurrentStep(2)}
                 />
               )}
 
-              {/* ════ STEP 4: DEDUCTIONS & TAX SAVINGS (DOCUMENT EXTRACTION, LIMIT GAPS, DUAL REGIME PREVIEW) ════ */}
+              {/* ════ STEP 4: REGIME SELECTION & DEDUCTIONS (COMBINED PER GOVT AY 2026-27 RULES) ════ */}
               {currentStep === 4 && (
-                <TaxDeductionsStep
-                  form16File={form16File}
-                  form26asFile={form26asFile}
-                  parseError16={parseError16}
-                  parseError26as={parseError26as}
-                  handleForm16Upload={handleForm16Upload}
-                  handleForm26asUpload={handleForm26asUpload}
-                  onLoadSampleForm16={handleLoadSampleForm16}
-                  onLoadSample26as={handleLoadSample26as}
-                  setForm16File={setForm16File}
-                  setForm26asFile={setForm26asFile}
-                  setParseError16={setParseError16}
-                  setParseError26as={setParseError26as}
-                  deductionData={deductionData}
-                  setDeductionData={setDeductionData}
-                  incomeData={incomeData}
-                  userPan={userPan || taxpayer?.pan || (isBlankCustomer ? "" : "ABCDE1234F")}
-                  isEmptyUser={isBlankCustomer || !!data?.is_empty_user}
-                  onContinue={() => setCurrentStep(5)}
-                  onBack={() => setCurrentStep(3)}
-                  onViewDoc={(file) => {
-                    setDocViewerFile(file);
-                    setShowDocViewerModal(true);
-                  }}
-                />
+                <>
+                  <TaxDeductionsStep
+                    form16File={form16File}
+                    form26asFile={form26asFile}
+                    parseError16={parseError16}
+                    parseError26as={parseError26as}
+                    handleForm16Upload={handleForm16Upload}
+                    handleForm26asUpload={handleForm26asUpload}
+                    onLoadSampleForm16={handleLoadSampleForm16}
+                    onLoadSample26as={handleLoadSample26as}
+                    setForm16File={setForm16File}
+                    setForm26asFile={setForm26asFile}
+                    setParseError16={setParseError16}
+                    setParseError26as={setParseError26as}
+                    deductionData={deductionData}
+                    setDeductionData={setDeductionData}
+                    incomeData={incomeData}
+                    chosenRegime={chosenRegime}
+                    setChosenRegime={setChosenRegime}
+                    newTaxLiability={newTaxLiability}
+                    oldTaxLiability={oldTaxLiability}
+                    userPan={userPan || taxpayer?.pan || (isBlankCustomer ? "" : "ABCDE1234F")}
+                    isEmptyUser={isBlankCustomer || !!data?.is_empty_user}
+                    stepText="Step 4 of 5: Tax Regime & Deductions"
+                    backText="← Back to Income"
+                    continueText="Review & Finalize Filing →"
+                    onContinue={() => setCurrentStep(5)}
+                    onBack={() => setCurrentStep(3)}
+                    onViewDoc={(file) => {
+                      setDocViewerFile(file);
+                      setShowDocViewerModal(true);
+                    }}
+                  />
+
+                  {/* Live Step-by-Step Tax Calculation Breakdown */}
+                  <div style={{ background: "#ffffff", border: "1.5px solid #cbd5e1", borderRadius: "16px", padding: "22px 26px", marginTop: "20px", marginBottom: "90px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
+                      <h5 style={{ fontWeight: "800", color: "#0f172a", margin: 0, fontSize: "16px" }}>
+                        🧮 Step-by-Step Tax Calculation ({effectiveRegime === "new" ? "New Regime Sec 115BAC" : "Old Regime"})
+                      </h5>
+                      <span style={{ fontSize: "11.5px", fontWeight: "700", background: "#eff6ff", color: "#1d4ed8", padding: "3px 10px", borderRadius: "999px" }}>
+                        AY {assessmentYear} · {selectedItrForm}
+                      </span>
+                    </div>
+                    {[
+                      { l: "1. Gross Salary (from AIS / Form 16)", v: fmt(rawSalary) },
+                      { l: `2. Less: Standard Deduction (${effectiveRegime === "new" ? "Sec 115BAC" : "Sec 16(ia)"})`, v: `− ${fmt(effectiveRegime === "new" ? newStdDeduction : oldStdDeduction)}`, color: "#16a34a" },
+                      { l: "3. Net Salary (Gross Salary − Standard Deduction)", v: fmt(Math.max(0, rawSalary - (effectiveRegime === "new" ? newStdDeduction : oldStdDeduction))) },
+                      { l: "4. Other Sources (Interest + Dividend)", v: fmt(otherSources) },
+                      ...(isItr2 ? [{ l: `5. Capital Gains (STCG ${fmt(stcg)} + LTCG ${fmt(ltcg)})`, v: fmt(stcg + ltcg), color: "#2563eb" }] : []),
+                      ...((activeTotalDeductions - (effectiveRegime === "new" ? newStdDeduction : oldStdDeduction)) > 0
+                        ? [{
+                            l: `5B. Less: Chapter VI-A & Other Deductions (${effectiveRegime === "new" ? "80CCD(2)" : "80C/80D/80TTA/HRA/PT"})`,
+                            v: `− ${fmt(activeTotalDeductions - (effectiveRegime === "new" ? newStdDeduction : oldStdDeduction))}`,
+                            color: "#16a34a",
+                          }]
+                        : []),
+                      { l: "6. Taxable Income (Rounded u/s 288A)", v: fmt(Math.round(activeTaxableIncome / 10) * 10), bold: true },
+                      { l: "7. Slab Tax on Normal Income (before 87A)", v: fmt(activeTaxBreakdown.slabTaxBeforeRebate) },
+                      ...(activeTaxBreakdown.rebate87a > 0 ? [{ l: "8. Less: Rebate u/s 87A", v: `− ${fmt(activeTaxBreakdown.rebate87a)}`, color: "#16a34a" }] : []),
+                      ...(isItr2 && activeTaxBreakdown.capGainsBase > 0 ? [{ l: `9. Special-Rate Capital Gains Tax (STCG 20%: ${fmt(stcgTax)} + LTCG 12.5%: ${fmt(ltcgTax)})`, v: fmt(activeTaxBreakdown.capGainsBase), color: "#2563eb" }] : []),
+                      { l: "10. Health & Education Cess (4%)", v: fmt(activeTaxBreakdown.cess) },
+                      { l: "11. Gross Tax Liability (Base Tax + Cess)", v: fmt(activeTax), bold: true },
+                      ...(interest234Total > 0 ? [{ l: "12. Interest u/s 234A / 234B / 234C", v: fmt(interest234Total), color: "#dc2626" }] : []),
+                      ...(lateFee234f > 0 ? [{ l: "13. Late Filing Fee u/s 234F", v: fmt(lateFee234f), color: "#dc2626" }] : []),
+                      { l: "14. Total Tax Liability (incl. Interest & Fee)", v: fmt(totalTaxWithAdditions), bold: true, color: "#b91c1c" },
+                      { l: "15. Less: Taxes Paid (TDS + Self-Assessment + Advance Tax)", v: `− ${fmt(totalAllTaxesPaid)}`, color: "#16a34a" },
+                      { l: activeRefund > 0 ? "16. Net Tax Refund Due" : "16. Remaining Tax Payable", v: fmt(activeRefund > 0 ? activeRefund : activePayable), bold: true, color: activeRefund > 0 ? "#16a34a" : "#0f172a" },
+                    ].map((row, idx) => (
+                      <div key={idx} style={{ display: "flex", justifyContent: "space-between", padding: "7px 0", borderBottom: "1px solid #f1f5f9", fontSize: "13px" }}>
+                        <span style={{ color: "#475569", fontWeight: row.bold ? "700" : "500" }}>{row.l}</span>
+                        <strong style={{ color: row.color || "#0f172a" }}>{row.v}</strong>
+                      </div>
+                    ))}
+                  </div>
+                </>
               )}
 
-              {/* ════ STEP 5: TAX REGIME SELECTOR (SIDE-BY-SIDE ITEMIZED AY 2026-27 ENGINE) ════ */}
+              {/* ════ STEP 5: REVIEW & SUBMIT ════ */}
               {currentStep === 5 && (
-                <SelectRegimeStep
-                  incomeData={incomeData}
-                  deductionData={deductionData}
-                  form16File={form16File}
-                  form26asFile={form26asFile}
-                  totalTdsCredit={totalTdsCredit}
-                  chosenRegime={chosenRegime}
-                  setChosenRegime={setChosenRegime}
-                  onContinue={() => setCurrentStep(6)}
-                  onBack={() => setCurrentStep(4)}
-                  selectedItrForm={selectedItrForm}
-                  taxpayerCategory={taxpayer?.category || "Individual"}
-                />
-              )}
-
-              {/* ════ STEP 6: REVIEW & SUBMIT ════ */}
-              {currentStep === 6 && (
                 <div style={{ background: "#fff", borderRadius: "16px", padding: "32px", boxShadow: "0 4px 16px rgba(0,0,0,0.06)" }}>
                   <div style={{ maxWidth: "800px", margin: "0 auto" }}>
 
                     {/* Header */}
                     <div style={{ textAlign: "center", marginBottom: "28px" }}>
                       <span style={{ background: "#dcfce7", color: "#15803d", fontWeight: "800", fontSize: "12px", padding: "4px 14px", borderRadius: "20px", letterSpacing: "0.5px" }}>
-                        STEP 6 OF 6: FINAL REVIEW &amp; FILING
+                        STEP 5 OF 5: FINAL REVIEW &amp; FILING
                       </span>
                       <h3 style={{ fontWeight: "900", color: "#0f172a", marginTop: "12px", fontSize: "24px" }}>
                         Your Return is Ready to File!
@@ -2491,16 +3063,34 @@ export default function Dashboard() {
                         ...(filingType === "updated" ? [
                           { l: "ITR-U Reason", v: itruReason || "Return not filed previously", color: "#7c3aed" }
                         ] : []),
-                        { l: "Chosen Tax Regime", v: chosenRegime === "new" ? "New Regime (Sec 115BAC)" : "Old Regime (Itemized Claims)" },
-                        { l: "Gross Total Income", v: fmt(grossIncome) },
-                        ...(selectedItrForm === "ITR-2" ? [{ l: "Taxable Capital Gains (Schedule CG)", v: fmt(totalCapitalGains), color: "#2563eb" }] : []),
-                        { l: "Base Tax Liability", v: fmt(activeTax) },
+                        { l: "Chosen Tax Regime", v: effectiveRegime === "new" ? "New Regime (Sec 115BAC)" : "Old Regime (Itemized Claims)" },
+                        { l: "Gross Salary", v: fmt(rawSalary) },
+                        { l: "Less: Standard Deduction", v: `− ${fmt(effectiveRegime === "new" ? newStdDeduction : oldStdDeduction)}`, color: "#16a34a" },
+                        { l: "Net Salary", v: fmt(Math.max(0, rawSalary - (effectiveRegime === "new" ? newStdDeduction : oldStdDeduction))) },
+                        { l: "Other Sources (Interest + Dividend)", v: fmt(otherSources) },
+                        ...(selectedItrForm === "ITR-2" ? [{ l: "Capital Gains (STCG + LTCG)", v: fmt(stcg + ltcg), color: "#2563eb" }] : []),
+                        ...((activeTotalDeductions - (effectiveRegime === "new" ? newStdDeduction : oldStdDeduction)) > 0
+                          ? [{
+                              l: "Less: Chapter VI-A & Other Deductions",
+                              v: `− ${fmt(activeTotalDeductions - (effectiveRegime === "new" ? newStdDeduction : oldStdDeduction))}`,
+                              color: "#16a34a",
+                            }]
+                          : []),
+                        { l: "Taxable Income (Sec 288A)", v: fmt(Math.round(activeTaxableIncome / 10) * 10), color: "#0f172a" },
+                        { l: "Slab Tax (before 87A)", v: fmt(activeTaxBreakdown.slabTaxBeforeRebate) },
+                        ...(activeTaxBreakdown.rebate87a > 0 ? [{ l: "Less: Rebate u/s 87A", v: `− ${fmt(activeTaxBreakdown.rebate87a)}`, color: "#16a34a" }] : []),
+                        ...(selectedItrForm === "ITR-2" && activeTaxBreakdown.capGainsBase > 0 ? [{ l: "Special-Rate CG Tax (20% / 12.5%)", v: fmt(activeTaxBreakdown.capGainsBase), color: "#2563eb" }] : []),
+                        { l: "Health & Education Cess (4%)", v: fmt(activeTaxBreakdown.cess) },
+                        { l: "Gross Tax Liability (Base + Cess)", v: fmt(activeTax) },
+                        ...(interest234Total > 0 ? [{ l: "Interest u/s 234A / 234B / 234C", v: fmt(interest234Total), color: "#dc2626" }] : []),
                         ...(lateFee234f > 0 ? [{ l: "Late Filing Fee (Sec 234F)", v: fmt(lateFee234f), color: "#dc2626" }] : []),
                         ...(itruAdditionalTax > 0 ? [
                           { l: `Additional Tax u/s 140B (${itruWindow === 'within_12m' ? '25%' : itruWindow === 'between_12_24m' ? '50%' : '60%'} penalty)`, v: fmt(itruAdditionalTax), color: "#dc2626" }
                         ] : []),
-                        ...((lateFee234f > 0 || itruAdditionalTax > 0) ? [{ l: "Total Tax Liability (Inc. Additions)", v: fmt(totalTaxWithAdditions), color: "#b91c1c" }] : []),
+                        { l: "Total Tax Liability (incl. Interest & Fee)", v: fmt(totalTaxWithAdditions), color: "#b91c1c" },
                         { l: "TDS Credit Deposited (26AS)", v: fmt(totalTdsCredit), color: "#16a34a" },
+                        ...(selfAssessmentPaid > 0 ? [{ l: "Self-Assessment Tax Paid (ScheduleIT)", v: fmt(selfAssessmentPaid), color: "#16a34a" }] : []),
+                        ...(advanceTaxPaid > 0 ? [{ l: "Advance Tax Paid", v: fmt(advanceTaxPaid), color: "#16a34a" }] : []),
                       ].map((row, i) => (
                         <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #f1f5f9", fontSize: "14px" }}>
                           <span className="text-muted">{row.l}:</span>
@@ -2525,8 +3115,14 @@ export default function Dashboard() {
 
                     {/* Pre-Validated Bank Account */}
                     <div style={{ background: "#f0f9ff", border: "1px solid #bae6fd", borderRadius: "12px", padding: "16px 20px", marginBottom: "24px", fontSize: "13px" }}>
-                      <div style={{ fontWeight: "800", color: "#0369a1", marginBottom: "4px" }}>🏦 Verified Refund Bank Account (NPCI Validated)</div>
-                      <div style={{ color: "#0284c7" }}>HDFC Bank Ltd &nbsp;•&nbsp; Account: <code>XXXXXXXX6450</code> &nbsp;•&nbsp; IFSC: <code>HDFC0001234</code></div>
+                      <div style={{ fontWeight: "800", color: "#0369a1", marginBottom: "4px" }}>🏦 Refund Bank Account</div>
+                      {incomeData.bankDetails?.[0] ? (
+                        <div style={{ color: "#0284c7" }}>
+                          {incomeData.bankDetails[0].BankName} &nbsp;•&nbsp; Account: <code>{incomeData.bankDetails[0].BankAccountNo}</code> &nbsp;•&nbsp; IFSC: <code>{incomeData.bankDetails[0].IFSCCode}</code>
+                        </div>
+                      ) : (
+                        <div style={{ color: "#64748b" }}>No bank account details linked from ITR/profile yet.</div>
+                      )}
                     </div>
 
                     {/* ════════════════════════════════════════════════════
@@ -2795,22 +3391,55 @@ export default function Dashboard() {
               ════════════════════════════════════════════════════ */}
                     {paymentCompleted && (
                       <>
-                        {/* Payment success banner */}
-                        <div style={{ background: "#ecfdf5", border: "2px solid #86efac", borderRadius: "14px", padding: "16px 20px", marginBottom: "20px", display: "flex", alignItems: "center", gap: "14px" }}>
-                          <span style={{ fontSize: "32px" }}>✅</span>
-                          <div style={{ flex: 1 }}>
-                            <div style={{ fontWeight: "900", color: "#14532d", fontSize: "15px" }}>Payment Verified! Filing Unlocked.</div>
-                            <div style={{ fontSize: "12px", color: "#166534", marginTop: "2px" }}>
-                              Txn ID: <strong>{paymentInfo?.razorpay_payment_id || paymentInfo?.transaction_id || '–'}</strong>
-                              &nbsp;|&nbsp; Amount: <strong>₹{paymentInfo?.amount || FILING_FEE_TOTAL}</strong>
-                              &nbsp;|&nbsp; {paymentInfo?.paid_at ? new Date(paymentInfo.paid_at).toLocaleString('en-IN') : ''}
+                        {/* Payment success banner with Tax Invoice CTA */}
+                        <div style={{ background: "#ecfdf5", border: "2px solid #86efac", borderRadius: "14px", padding: "16px 20px", marginBottom: "20px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "14px", flexWrap: "wrap" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+                            <span style={{ fontSize: "32px" }}>✅</span>
+                            <div>
+                              <div style={{ fontWeight: "900", color: "#14532d", fontSize: "15px" }}>Payment Verified! Filing Unlocked.</div>
+                              <div style={{ fontSize: "12px", color: "#166534", marginTop: "2px" }}>
+                                Txn ID: <strong>{paymentInfo?.razorpay_payment_id || paymentInfo?.transaction_id || '–'}</strong>
+                                &nbsp;|&nbsp; Amount: <strong>₹{paymentInfo?.amount || FILING_FEE_TOTAL}</strong>
+                                &nbsp;|&nbsp; {paymentInfo?.paid_at ? new Date(paymentInfo.paid_at).toLocaleString('en-IN') : ''}
+                              </div>
                             </div>
                           </div>
-                          <span style={{ background: "#bbf7d0", color: "#14532d", fontWeight: "800", fontSize: "12px", padding: "4px 10px", borderRadius: "20px" }}>PAID</span>
+
+                          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                            <button
+                              onClick={() => setShowInvoiceModal(true)}
+                              style={{
+                                background: "#0A8E4B",
+                                color: "#ffffff",
+                                border: "none",
+                                borderRadius: "8px",
+                                padding: "8px 16px",
+                                fontWeight: "800",
+                                fontSize: "12.5px",
+                                cursor: "pointer",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "6px",
+                                boxShadow: "0 2px 8px rgba(10, 142, 75, 0.25)",
+                              }}
+                            >
+                              <span>⬇️</span>
+                              <span>Download Invoice</span>
+                            </button>
+                            <span style={{ background: "#bbf7d0", color: "#14532d", fontWeight: "800", fontSize: "12px", padding: "4px 10px", borderRadius: "20px" }}>PAID</span>
+                          </div>
                         </div>
 
                         {/* Unlocked action buttons */}
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", marginBottom: "24px" }}>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "12px", marginBottom: "24px" }}>
+                          <button
+                            onClick={() => setShowInvoiceModal(true)}
+                            style={{ background: "#f0fdf4", border: "2px solid #86efac", borderRadius: "12px", padding: "16px", cursor: "pointer", textAlign: "center", transition: "all 0.2s", fontWeight: "700", color: "#166534", fontSize: "13px" }}
+                          >
+                            <div style={{ fontSize: "24px", marginBottom: "6px" }}>🧾</div>
+                            Download Tax Invoice
+                            <div style={{ fontSize: "11px", color: "#64748b", fontWeight: "400", marginTop: "3px" }}>Official GST Receipt &amp; PDF</div>
+                          </button>
                           <button
                             onClick={() => setShowJsonModal(true)}
                             style={{ background: "#f0f9ff", border: "2px solid #7dd3fc", borderRadius: "12px", padding: "16px", cursor: "pointer", textAlign: "center", transition: "all 0.2s", fontWeight: "700", color: "#0369a1", fontSize: "13px" }}
@@ -2848,8 +3477,8 @@ export default function Dashboard() {
                     )}
 
                     <div className="text-center">
-                      <button onClick={() => setCurrentStep(5)} style={{ background: "none", border: "none", color: "#F02186", fontWeight: "700", textDecoration: "underline", fontSize: "13px", cursor: "pointer" }}>
-                        ← Back to Regime Selection
+                      <button onClick={() => setCurrentStep(4)} style={{ background: "none", border: "none", color: "#F02186", fontWeight: "700", textDecoration: "underline", fontSize: "13px", cursor: "pointer" }}>
+                        ← Back to Regime &amp; Deductions
                       </button>
                     </div>
                   </div>
@@ -2874,14 +3503,14 @@ export default function Dashboard() {
                       Live Tax Estimation
                     </span>
                     <span style={{
-                      background: chosenRegime === "new" ? "#e0f2fe" : "#ecfdf5",
-                      color: chosenRegime === "new" ? "#0284c7" : "#166534",
+                      background: effectiveRegime === "new" ? "#e0f2fe" : "#ecfdf5",
+                      color: effectiveRegime === "new" ? "#0284c7" : "#166534",
                       fontSize: "11px",
                       fontWeight: "800",
                       padding: "2px 8px",
                       borderRadius: "12px",
                     }}>
-                      {chosenRegime === "new" ? "New Regime" : "Old Regime"}
+                      {effectiveRegime === "new" ? "New Regime" : "Old Regime"}
                     </span>
                   </div>
 
@@ -2910,12 +3539,16 @@ export default function Dashboard() {
                   {/* Metric Rows */}
                   <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "12.5px" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", color: "#64748b" }}>
-                      <span>Gross Total Income:</span>
-                      <strong style={{ color: "#0f172a" }}>{fmt(grossIncome)}</strong>
+                      <span>Taxable Income (Sec 288A):</span>
+                      <strong style={{ color: "#0f172a" }}>{fmt(Math.round(activeTaxableIncome / 10) * 10)}</strong>
                     </div>
                     <div style={{ display: "flex", justifyContent: "space-between", color: "#64748b" }}>
-                      <span>TDS Deposited (26AS):</span>
-                      <strong style={{ color: "#16a34a" }}>{fmt(totalTdsCredit)}</strong>
+                      <span>Total Tax Liability (incl. 234B/C/F):</span>
+                      <strong style={{ color: "#0f172a" }}>{fmt(totalTaxWithAdditions)}</strong>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", color: "#64748b" }}>
+                      <span>TDS / Self-Assessment Paid:</span>
+                      <strong style={{ color: "#16a34a" }}>{fmt(totalAllTaxesPaid)}</strong>
                     </div>
                     <div style={{ display: "flex", justifyContent: "space-between", color: "#64748b" }}>
                       <span>Applicable Form:</span>
@@ -3107,27 +3740,94 @@ export default function Dashboard() {
                   alignItems: "center",
                   justifyContent: "space-between",
                 }}>
+                  <div>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <span style={{ fontSize: "18px" }}>🏛️</span>
+                        <div>
+                          <div style={{ fontSize: "12px", fontWeight: "800", color: "#0f172a" }}>Govt AIS &amp; 26AS</div>
+                          <div style={{ fontSize: "11px", color: "#64748b" }}>
+                            {(finhubResult || data?.ais?.finhub_ais)?.aisFile
+                              ? `AIS Ready (${(finhubResult || data?.ais?.finhub_ais)?.financialYear || finhubFy})`
+                              : localStorage.getItem("finhub_client_id")
+                                ? `Client: ${localStorage.getItem("finhub_client_id")}`
+                                : "Live Tax Credits Synced"}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => setShowGovtRecordsModal(true)}
+                        style={{
+                          background: "#ffffff",
+                          border: "1px solid #cbd5e1",
+                          color: "#1e293b",
+                          fontSize: "11.5px",
+                          fontWeight: "700",
+                          padding: "5px 10px",
+                          borderRadius: "8px",
+                          cursor: "pointer",
+                        }}
+                      >
+                        View AIS Data
+                      </button>
+                    </div>
+                    {(finhubResult || data?.ais?.finhub_ais)?.aisFile && (
+                      <a
+                        href={(finhubResult || data?.ais?.finhub_ais).aisFile}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          display: "inline-block",
+                          marginTop: "8px",
+                          fontSize: "11.5px",
+                          fontWeight: "700",
+                          color: "#15803d",
+                          textDecoration: "underline",
+                        }}
+                      >
+                        📄 Download AIS PDF
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {/* 6. User Guidelines & Checklist Sidebar Card */}
+                <div style={{
+                  background: "linear-gradient(135deg, #EEF2FF 0%, #E0E7FF 100%)",
+                  border: "1.5px solid #C7D2FE",
+                  borderRadius: "14px",
+                  padding: "16px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "10px",
+                  boxShadow: "0 2px 8px rgba(99, 102, 241, 0.06)",
+                }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ fontSize: "18px" }}>🏛️</span>
+                    <span style={{ fontSize: "20px" }}>📖</span>
                     <div>
-                      <div style={{ fontSize: "12px", fontWeight: "800", color: "#0f172a" }}>Govt AIS &amp; 26AS</div>
-                      <div style={{ fontSize: "11px", color: "#64748b" }}>Live Tax Credits Synced</div>
+                      <div style={{ fontSize: "13px", fontWeight: "800", color: "#312E81" }}>User Guidelines &amp; Checklist</div>
+                      <div style={{ fontSize: "11px", color: "#4F46E5", fontWeight: "600" }}>20-Point Guide + Pre-filing Check</div>
                     </div>
                   </div>
+                  <p style={{ margin: 0, fontSize: "11.5px", color: "#3730A3", lineHeight: "1.4" }}>
+                    Learn about AIS vs 26AS, Form 16, capital gains, deductions, and verify the pre-submit checklist before finalizing your return.
+                  </p>
                   <button
-                    onClick={() => setShowGovtRecordsModal(true)}
+                    onClick={() => setShowGuidelinesModal(true)}
                     style={{
-                      background: "#ffffff",
-                      border: "1px solid #cbd5e1",
-                      color: "#1e293b",
-                      fontSize: "11.5px",
+                      background: "#4338CA",
+                      border: "none",
+                      color: "#FFFFFF",
+                      fontSize: "12px",
                       fontWeight: "700",
-                      padding: "5px 10px",
+                      padding: "7px 12px",
                       borderRadius: "8px",
                       cursor: "pointer",
+                      width: "100%",
+                      boxShadow: "0 2px 6px rgba(67, 56, 202, 0.25)",
                     }}
                   >
-                    View Records
+                    Open Filing Guide &amp; PDF →
                   </button>
                 </div>
 
@@ -3209,6 +3909,103 @@ export default function Dashboard() {
                   ℹ️ This is the raw financial intelligence collected by the Income Tax Department from your employers, banks, and mutual fund companies for AY {assessmentYear}.
                 </div>
 
+                {/* Live Finhub AIS Fetch Panel */}
+                <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "16px", marginBottom: "18px" }}>
+                  <div style={{ fontWeight: "800", color: "#0f172a", marginBottom: "10px", fontSize: "14px" }}>
+                    🔄 Fetch Real-Time AIS Statement
+                  </div>
+                  <form onSubmit={handleFetchFinhubAis} style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "flex-end" }}>
+                    <div style={{ flex: "1 1 180px" }}>
+                      <label style={{ fontSize: "12px", fontWeight: "600", color: "#475569" }}>Username (PAN / ID)</label>
+                      <CFormInput
+                        size="sm"
+                        value={finhubUsername}
+                        onChange={(e) => setFinhubUsername(e.target.value)}
+                        placeholder="e.g. ABCDE1234F"
+                      />
+                    </div>
+                    <div style={{ flex: "1 1 160px" }}>
+                      <label style={{ fontSize: "12px", fontWeight: "600", color: "#475569" }}>Password</label>
+                      <CFormInput
+                        size="sm"
+                        type="password"
+                        value={finhubPassword}
+                        onChange={(e) => setFinhubPassword(e.target.value)}
+                        placeholder="IT Portal Password"
+                      />
+                    </div>
+                    <div style={{ flex: "0 0 120px" }}>
+                      <label style={{ fontSize: "12px", fontWeight: "600", color: "#475569" }}>Financial Year</label>
+                      <CFormInput
+                        size="sm"
+                        value={finhubFy}
+                        onChange={(e) => setFinhubFy(e.target.value)}
+                        placeholder="2022-23"
+                      />
+                    </div>
+                    <CButton type="submit" color="primary" size="sm" disabled={finhubLoading}>
+                      {finhubLoading ? "Fetching..." : "Fetch Live AIS"}
+                    </CButton>
+                  </form>
+
+                  {finhubError && (
+                    <CAlert color="danger" className="mt-2 mb-0 py-2" style={{ fontSize: "12.5px" }}>
+                      {finhubError}
+                    </CAlert>
+                  )}
+
+                  {(finhubResult || data?.ais?.finhub_ais) && (() => {
+                    const live = finhubResult || data?.ais?.finhub_ais;
+                    const storedClientId = localStorage.getItem("finhub_client_id");
+                    const isError = Boolean(live.error && !live.success);
+                    return (
+                      <div
+                        style={{
+                          marginTop: "12px",
+                          background: isError ? "#fef2f2" : "#f0fdf4",
+                          border: isError ? "1px solid #fecaca" : "1px solid #bbf7d0",
+                          borderRadius: "8px",
+                          padding: "12px",
+                          fontSize: "13px",
+                        }}
+                      >
+                        <div style={{ fontWeight: "700", color: isError ? "#b91c1c" : "#166534", marginBottom: "6px" }}>
+                          {isError ? `⚠️ ${live.error}` : `✅ ${live.message || "AIS Data Fetched"}`}
+                        </div>
+                        <div style={{ display: "flex", gap: "18px", flexWrap: "wrap", color: "#1e293b" }}>
+                          <span><strong>PAN:</strong> {live.panNo || "-"}</span>
+                          <span><strong>Status:</strong> {live.status || "-"}</span>
+                          <span><strong>FY:</strong> {live.financialYear || finhubFy}</span>
+                          <span><strong>Client ID:</strong> <code>{live.clientId || storedClientId || "-"}</code></span>
+                          <span><strong>Type:</strong> {live.fileType || "-"}</span>
+                        </div>
+                        {live.aisFile && (
+                          <div className="mt-2">
+                            <a href={live.aisFile} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-success text-white mb-2">
+                              📄 Open / Download AIS PDF
+                            </a>
+                            <div style={{ border: "1px solid #cbd5e1", borderRadius: "8px", overflow: "hidden", background: "#fff" }}>
+                              <iframe
+                                src={live.aisFile}
+                                title="Downloaded AIS Statement PDF"
+                                style={{ width: "100%", height: "380px", border: "none" }}
+                              />
+                            </div>
+                          </div>
+                        )}
+                        <details className="mt-2">
+                          <summary style={{ cursor: "pointer", fontSize: "12px", fontWeight: "600", color: "#475569" }}>
+                            View Raw Downloaded AIS JSON Response
+                          </summary>
+                          <pre style={{ background: "#0f172a", color: "#e2e8f0", padding: "10px", borderRadius: "6px", fontSize: "11.5px", marginTop: "6px", overflowX: "auto" }}>
+                            {JSON.stringify(live, null, 2)}
+                          </pre>
+                        </details>
+                      </div>
+                    );
+                  })()}
+                </div>
+
                 <h6 style={{ fontWeight: "800", color: "#0f172a" }}>Part B.1: TDS Deductions Reported</h6>
                 <div className="table-responsive mb-3">
                   <CTable bordered style={{ fontSize: "13px" }}>
@@ -3263,39 +4060,108 @@ export default function Dashboard() {
               </div>
             )}
 
-            {govtRecordsTab === "26as" && (
-              <div>
-                <div style={{ background: "#f0fdf4", padding: "14px 18px", borderRadius: "10px", marginBottom: "18px", fontSize: "13px", color: "#166534" }}>
-                  ✅ Form 26AS shows taxes deposited with the Central Govt on your behalf. Total verified tax credits: <strong>{fmt(totalTdsCredit)}</strong>.
-                </div>
+            {govtRecordsTab === "26as" && (() => {
+              const live26as = finhub26asResult || data?.form26as?.finhub_26as;
+              const tdsStatements = Array.isArray(live26as?.tds) ? live26as.tds : [];
+              return (
+                <div>
+                  <div style={{ background: "#f0fdf4", padding: "14px 18px", borderRadius: "10px", marginBottom: "18px", fontSize: "13px", color: "#166534", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                    <span>
+                      ✅ Form 26AS shows taxes deposited with the Central Govt on your behalf. Total verified tax credits: <strong>{fmt(totalTdsCredit)}</strong>.
+                    </span>
+                    <CButton
+                      color="primary"
+                      size="sm"
+                      disabled={finhub26asLoading}
+                      onClick={() => handleFetchFinhub26As()}
+                    >
+                      {finhub26asLoading ? "Fetching 26AS..." : "🔄 Fetch Live Form 26AS"}
+                    </CButton>
+                  </div>
 
-                <h6 style={{ fontWeight: "800", color: "#0f172a" }}>Part A: TDS on Salary (Sec 192)</h6>
-                <div className="table-responsive mb-3">
-                  <CTable bordered style={{ fontSize: "13px" }}>
-                    <CTableHead style={{ background: "#f1f5f9" }}>
-                      <CTableRow>
-                        <CTableHeaderCell>Employer</CTableHeaderCell>
-                        <CTableHeaderCell>TAN</CTableHeaderCell>
-                        <CTableHeaderCell>Total Amount</CTableHeaderCell>
-                        <CTableHeaderCell>TDS Deposited</CTableHeaderCell>
-                        <CTableHeaderCell>Status</CTableHeaderCell>
-                      </CTableRow>
-                    </CTableHead>
-                    <CTableBody>
-                      {(data?.form26as?.part_a_tds_salary || []).map((row, i) => (
-                        <CTableRow key={i}>
-                          <CTableDataCell>{row.deductor_name}</CTableDataCell>
-                          <CTableDataCell><code>{row.deductor_tan}</code></CTableDataCell>
-                          <CTableDataCell>{fmt(row.total_amount)}</CTableDataCell>
-                          <CTableDataCell className="text-success fw-bold">{fmt(row.total_tds_deposited)}</CTableDataCell>
-                          <CTableDataCell><CBadge color="success">Matched</CBadge></CTableDataCell>
+                  {live26as && (
+                    <div style={{ background: live26as.success ? "#f0f9ff" : "#fef2f2", border: live26as.success ? "1px solid #bae6fd" : "1px solid #fecaca", borderRadius: "10px", padding: "14px", marginBottom: "18px", fontSize: "13px" }}>
+                      <div style={{ fontWeight: "800", color: live26as.success ? "#0369a1" : "#b91c1c", marginBottom: "8px" }}>
+                        {live26as.success ? `✅ ${live26as.message || "TDS statements fetched successfully"}` : `⚠️ ${live26as.error || live26as.message || "Could not fetch Form 26AS"}`}
+                      </div>
+                      <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", marginBottom: "10px", color: "#334155" }}>
+                        <span><strong>PAN:</strong> {live26as.panNo || "-"}</span>
+                        <span><strong>Client ID:</strong> <code>{live26as.clientId || localStorage.getItem("finhub_client_id") || "-"}</code></span>
+                        <span><strong>Status Code:</strong> {live26as.statusCode || "-"}</span>
+                      </div>
+
+                      {tdsStatements.length > 0 && (
+                        <div className="table-responsive">
+                          <CTable bordered style={{ fontSize: "12.5px", background: "#fff", marginBottom: "8px" }}>
+                            <CTableHead style={{ background: "#f8fafc" }}>
+                              <CTableRow>
+                                <CTableHeaderCell>TDS ID</CTableHeaderCell>
+                                <CTableHeaderCell>Assessment Year</CTableHeaderCell>
+                                <CTableHeaderCell>Message</CTableHeaderCell>
+                                <CTableHeaderCell>Code</CTableHeaderCell>
+                                <CTableHeaderCell>Statement PDF</CTableHeaderCell>
+                              </CTableRow>
+                            </CTableHead>
+                            <CTableBody>
+                              {tdsStatements.map((row, i) => (
+                                <CTableRow key={row.tdsId || i}>
+                                  <CTableDataCell><code>{row.tdsId}</code></CTableDataCell>
+                                  <CTableDataCell>{row.assessmentYear || "-"}</CTableDataCell>
+                                  <CTableDataCell>{row.message || "-"}</CTableDataCell>
+                                  <CTableDataCell><code>{row.messageCode || "-"}</code></CTableDataCell>
+                                  <CTableDataCell>
+                                    {row.downloadLink ? (
+                                      <a href={row.downloadLink} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-primary text-white">
+                                        📄 Download PDF
+                                      </a>
+                                    ) : "-"}
+                                  </CTableDataCell>
+                                </CTableRow>
+                              ))}
+                            </CTableBody>
+                          </CTable>
+                        </div>
+                      )}
+
+                      <details>
+                        <summary style={{ cursor: "pointer", fontSize: "12px", fontWeight: "600", color: "#475569" }}>
+                          View Raw Form 26AS JSON Response
+                        </summary>
+                        <pre style={{ background: "#0f172a", color: "#e2e8f0", padding: "10px", borderRadius: "6px", fontSize: "11.5px", marginTop: "6px", overflowX: "auto" }}>
+                          {JSON.stringify(live26as, null, 2)}
+                        </pre>
+                      </details>
+                    </div>
+                  )}
+
+                  <h6 style={{ fontWeight: "800", color: "#0f172a" }}>Part A: TDS on Salary (Sec 192)</h6>
+                  <div className="table-responsive mb-3">
+                    <CTable bordered style={{ fontSize: "13px" }}>
+                      <CTableHead style={{ background: "#f1f5f9" }}>
+                        <CTableRow>
+                          <CTableHeaderCell>Employer</CTableHeaderCell>
+                          <CTableHeaderCell>TAN</CTableHeaderCell>
+                          <CTableHeaderCell>Total Amount</CTableHeaderCell>
+                          <CTableHeaderCell>TDS Deposited</CTableHeaderCell>
+                          <CTableHeaderCell>Status</CTableHeaderCell>
                         </CTableRow>
-                      ))}
-                    </CTableBody>
-                  </CTable>
+                      </CTableHead>
+                      <CTableBody>
+                        {(data?.form26as?.part_a_tds_salary || []).map((row, i) => (
+                          <CTableRow key={i}>
+                            <CTableDataCell>{row.deductor_name}</CTableDataCell>
+                            <CTableDataCell><code>{row.deductor_tan}</code></CTableDataCell>
+                            <CTableDataCell>{fmt(row.total_amount)}</CTableDataCell>
+                            <CTableDataCell className="text-success fw-bold">{fmt(row.total_tds_deposited)}</CTableDataCell>
+                            <CTableDataCell><CBadge color="success">Matched</CBadge></CTableDataCell>
+                          </CTableRow>
+                        ))}
+                      </CTableBody>
+                    </CTable>
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
         </CModalBody>
         <CModalFooter>
@@ -3535,103 +4401,23 @@ export default function Dashboard() {
         <CModalHeader style={{ background: "linear-gradient(135deg, #FAA01C 0%, #F02186 50%, #A600B8 100%)", color: "#fff" }}>
           <CModalTitle style={{ fontWeight: "800" }}>📄 Tax Computation Statement – Professional PDF</CModalTitle>
         </CModalHeader>
-        <CModalBody style={{ padding: "0" }}>
-          {/* In-modal PDF preview */}
-          <div style={{ background: "#f8fafc", padding: "24px", maxHeight: "70vh", overflowY: "auto" }}>
-            {/* Header */}
-            <div style={{ textAlign: "center", borderBottom: "3px solid #0b3d91", paddingBottom: "16px", marginBottom: "20px" }}>
-              <div style={{ fontSize: "10px", fontWeight: "700", color: "#64748b", letterSpacing: "2px", textTransform: "uppercase" }}>Income Tax Department – Government of India</div>
-              <h2 style={{ fontWeight: "900", color: "#0b3d91", margin: "6px 0 4px", fontSize: "20px" }}>Tax Computation Statement</h2>
-              <div style={{ fontSize: "13px", color: "#475569" }}>Assessment Year {assessmentYear} (FY 2025-26) &nbsp;|&nbsp; Form: {selectedItrForm}</div>
+        <CModalBody style={{ padding: "0", background: "#e2e8f0" }}>
+          {showPdfModal && (
+            <div style={{ padding: "16px", maxHeight: "76vh", overflowY: "auto", display: "flex", justifyContent: "center" }}>
+              <iframe
+                title="Statement of Income Preview"
+                srcDoc={getComputationPdfHtml()}
+                style={{
+                  width: "820px",
+                  minHeight: "980px",
+                  border: "1px solid #cbd5e1",
+                  borderRadius: "6px",
+                  background: "#ffffff",
+                  boxShadow: "0 4px 18px rgba(15, 23, 42, 0.12)",
+                }}
+              />
             </div>
-            {/* Meta Grid */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 32px", background: "#fff", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "16px 20px", marginBottom: "20px", fontSize: "13px" }}>
-              {[
-                { l: "Taxpayer Name", v: taxpayer.name || "–" },
-                { l: "PAN Number", v: taxpayer.pan || userPan || "–", color: "#0b3d91" },
-                { l: "Assessment Year", v: `AY ${assessmentYear}` },
-                { l: "Tax Regime", v: chosenRegime === 'new' ? 'New Tax Regime (Sec 115BAC)' : 'Old Tax Regime' },
-                { l: "Return Form", v: selectedItrForm },
-                { l: "Filing Date", v: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }) },
-              ].map((r, i) => (
-                <div key={i}>
-                  <div style={{ color: "#64748b", fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.5px" }}>{r.l}</div>
-                  <div style={{ fontWeight: "700", color: r.color || "#0f172a" }}>{r.v}</div>
-                </div>
-              ))}
-            </div>
-            {/* Income Table */}
-            <div style={{ marginBottom: "16px" }}>
-              <div style={{ fontWeight: "800", color: "#0b3d91", fontSize: "12px", borderLeft: "4px solid #0b3d91", paddingLeft: "10px", marginBottom: "10px", textTransform: "uppercase", letterSpacing: "1px" }}>Income Details</div>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
-                <thead><tr style={{ background: "#0b3d91", color: "#fff" }}>
-                  <th style={{ padding: "8px 12px", textAlign: "left" }}>Head of Income</th>
-                  <th style={{ padding: "8px 12px", textAlign: "right" }}>Amount (₹)</th>
-                </tr></thead>
-                <tbody>
-                  {[
-                    { l: "Gross Salary Income", v: incomeData.salary },
-                    { l: "Interest Income (Savings / FD)", v: incomeData.interest },
-                    { l: "Dividend Income", v: incomeData.dividend },
-                    ...(isItr2 ? [
-                      { l: "Short Term Capital Gains (STCG u/s 111A – 20%)", v: incomeData.stcg || 0 },
-                      { l: "Long Term Capital Gains (LTCG u/s 112A – 12.5%)", v: incomeData.ltcg || 0 },
-                    ] : []),
-                  ].map((r, i) => (
-                    <tr key={i} style={{ background: i % 2 === 1 ? "#f8fafc" : "#fff" }}>
-                      <td style={{ padding: "8px 12px", borderBottom: "1px solid #f1f5f9" }}>{r.l}</td>
-                      <td style={{ padding: "8px 12px", borderBottom: "1px solid #f1f5f9", textAlign: "right", fontWeight: "600" }}>₹ {Math.round(r.v).toLocaleString('en-IN')}</td>
-                    </tr>
-                  ))}
-                  <tr style={{ background: "#eff6ff", fontWeight: "900" }}>
-                    <td style={{ padding: "10px 12px", color: "#1e3a8a", fontSize: "14px" }}>Gross Total Income</td>
-                    <td style={{ padding: "10px 12px", textAlign: "right", color: "#1e3a8a", fontSize: "14px" }}>₹ {Math.round(grossIncome).toLocaleString('en-IN')}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            {/* Tax Computation Table */}
-            <div style={{ marginBottom: "16px" }}>
-              <div style={{ fontWeight: "800", color: "#0b3d91", fontSize: "12px", borderLeft: "4px solid #0b3d91", paddingLeft: "10px", marginBottom: "10px", textTransform: "uppercase", letterSpacing: "1px" }}>Tax Computation</div>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
-                <thead><tr style={{ background: "#0b3d91", color: "#fff" }}>
-                  <th style={{ padding: "8px 12px", textAlign: "left" }}>Description</th>
-                  <th style={{ padding: "8px 12px", textAlign: "right" }}>Amount (₹)</th>
-                </tr></thead>
-                <tbody>
-                  {[
-                    { l: "Total Tax Liability", v: activeTax },
-                    { l: "TDS Deducted / 26AS Credit", v: totalTdsCredit },
-                    ...(isItr2 ? [{ l: "Capital Gains Tax (STCG + LTCG + 4% Cess)", v: capitalGainsTax }] : []),
-                  ].map((r, i) => (
-                    <tr key={i} style={{ background: i % 2 === 1 ? "#f8fafc" : "#fff" }}>
-                      <td style={{ padding: "8px 12px", borderBottom: "1px solid #f1f5f9" }}>{r.l}</td>
-                      <td style={{ padding: "8px 12px", borderBottom: "1px solid #f1f5f9", textAlign: "right", fontWeight: "600" }}>₹ {Math.round(r.v).toLocaleString('en-IN')}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {/* Result Box */}
-              <div style={{ background: activeRefund > 0 ? "#ecfdf5" : "#fff1f2", border: `2px solid ${activeRefund > 0 ? "#86efac" : "#fca5a5"}`, borderRadius: "10px", padding: "16px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "12px" }}>
-                <div style={{ fontWeight: "800", fontSize: "15px", color: activeRefund > 0 ? "#15803d" : "#be123c" }}>
-                  {activeRefund > 0 ? "🎉 Net Tax Refund Due to You" : "⚠️ Net Tax Payable via Challan 280"}
-                </div>
-                <div style={{ fontSize: "26px", fontWeight: "900", color: activeRefund > 0 ? "#15803d" : "#be123c" }}>
-                  ₹ {Math.round(activeRefund > 0 ? activeRefund : activePayable).toLocaleString('en-IN')}
-                </div>
-              </div>
-            </div>
-            {/* Payment Badge */}
-            {paymentInfo && (
-              <div style={{ background: "#ecfdf5", border: "1px solid #86efac", borderRadius: "8px", padding: "10px 16px", fontSize: "12px", color: "#166534", display: "flex", gap: "10px", alignItems: "center", marginTop: "12px" }}>
-                ✅ <div><strong>Filing Fee Paid</strong> – ₹{paymentInfo.amount} &nbsp;|&nbsp; Txn: {paymentInfo.razorpay_payment_id || paymentInfo.transaction_id || 'VERIFIED'} &nbsp;|&nbsp; {new Date(paymentInfo.paid_at || Date.now()).toLocaleDateString('en-IN')}</div>
-              </div>
-            )}
-            {/* Footer */}
-            <div style={{ marginTop: "24px", borderTop: "1px solid #e2e8f0", paddingTop: "12px", fontSize: "11px", color: "#94a3b8", textAlign: "center" }}>
-              System-generated Tax Computation Statement &nbsp;|&nbsp; TIQTAX &nbsp;|&nbsp; PAN: {taxpayer.pan || userPan || '–'} &nbsp;|&nbsp; AY {assessmentYear}
-            </div>
-          </div>
+          )}
         </CModalBody>
         <CModalFooter style={{ gap: "10px" }}>
           <CButton color="secondary" onClick={() => setShowPdfModal(false)}>Close</CButton>
@@ -3765,7 +4551,7 @@ export default function Dashboard() {
               </div>
 
               <div style={{ fontSize: "11.5px", color: "#64748b", display: "flex", gap: "6px", alignItems: "center" }}>
-                <span>🔒</span> 100% Confidential &amp; CA-Supervised Filing Support
+                <span>🔒</span> 100% Confidential &amp; Agent-Supervised Filing Support
               </div>
             </div>
           )}
@@ -3789,6 +4575,113 @@ export default function Dashboard() {
               </CButton>
             </>
           )}
+        </CModalFooter>
+      </CModal>
+
+      {/* Taxpayer Profile & Filed ITRs Modal (from download-itr + AIS general_information) */}
+      <CModal visible={showTaxpayerProfileModal} onClose={() => setShowTaxpayerProfileModal(false)} size="xl">
+        <CModalHeader style={{ background: "linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)", color: "#fff" }}>
+          <CModalTitle style={{ fontWeight: "800" }}>👤 Taxpayer Profile &amp; Filed ITRs</CModalTitle>
+        </CModalHeader>
+        <CModalBody style={{ maxHeight: "600px", overflowY: "auto" }}>
+          {(() => {
+            const liveItrData = finhubItrResult || data?.finhub_itr;
+            const filedItrs = Array.isArray(liveItrData?.filedItrs) ? liveItrData.filedItrs : [];
+            const aisGen = (finhubResult?.ais_json || data?.ais?.ais_json)?.general_information?.[0] || null;
+            const profileName = aisGen?.name_of_assessee || taxpayer.name || "Taxpayer";
+            const profilePan = liveItrData?.panNo || aisGen?.permanent_account_number_pan || userPan || taxpayer.pan || "-";
+            const cid = liveItrData?.clientId || localStorage.getItem("finhub_client_id") || "-";
+            return (
+              <div>
+                <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "16px", marginBottom: "18px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", flexWrap: "wrap", gap: "8px" }}>
+                    <h6 style={{ fontWeight: "800", margin: 0, color: "#0f172a" }}>Taxpayer Profile Details</h6>
+                    <CButton color="primary" size="sm" disabled={finhubItrLoading} onClick={() => handleFetchFinhubItr()}>
+                      {finhubItrLoading ? "Refreshing..." : "🔄 Refresh Filed ITRs"}
+                    </CButton>
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "8px", fontSize: "13px", color: "#1e293b" }}>
+                    <div><strong>Name:</strong> {profileName}</div>
+                    <div><strong>PAN:</strong> {profilePan}</div>
+                    <div><strong>Client ID:</strong> <code>{cid}</code></div>
+                    {aisGen?.aadhaar_number && <div><strong>Aadhaar:</strong> {aisGen.aadhaar_number}</div>}
+                    {(aisGen?.date_of_birth || taxpayer.dob) && <div><strong>DOB:</strong> {aisGen?.date_of_birth || taxpayer.dob}</div>}
+                    {(aisGen?.mobile_number || taxpayer.phone) && <div><strong>Mobile:</strong> {aisGen?.mobile_number || taxpayer.phone}</div>}
+                    {(aisGen?.e_mail_address || taxpayer.email) && <div><strong>Email:</strong> {aisGen?.e_mail_address || taxpayer.email}</div>}
+                    {aisGen?.address && <div style={{ gridColumn: "1 / -1" }}><strong>Address:</strong> {aisGen.address}</div>}
+                  </div>
+                </div>
+
+                <h6 style={{ fontWeight: "800", color: "#0f172a", marginBottom: "10px" }}>
+                  Filed Income Tax Returns ({filedItrs.length})
+                </h6>
+                {liveItrData?.error && !liveItrData?.success && (
+                  <CAlert color="warning" style={{ fontSize: "13px" }}>
+                    {liveItrData.error}
+                  </CAlert>
+                )}
+                {filedItrs.length === 0 ? (
+                  <div style={{ padding: "16px", background: "#f8fafc", borderRadius: "10px", fontSize: "13px", color: "#64748b" }}>
+                    No filed ITRs returned yet. Click "Refresh Filed ITRs" above to fetch from the Income Tax portal.
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                    {filedItrs.map((itr, idx) => (
+                      <div key={itr.itrId || idx} style={{ border: "1px solid #cbd5e1", borderRadius: "12px", padding: "16px", background: "#ffffff" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "10px" }}>
+                          <div>
+                            <span style={{ fontWeight: "800", fontSize: "15px", color: "#0f172a" }}>
+                              {itr.itrForm} — FY {itr.filingYear}
+                            </span>
+                            <span style={{ marginLeft: "10px", fontSize: "12px", background: "#dbeafe", color: "#1e40af", padding: "2px 8px", borderRadius: "999px", fontWeight: "700" }}>
+                              {itr.filingType} ({itr.filingSection})
+                            </span>
+                          </div>
+                          {itr.downloadLink && (
+                            <a href={itr.downloadLink} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-success text-white">
+                              📄 Download ITR JSON
+                            </a>
+                          )}
+                        </div>
+                        <div style={{ display: "flex", gap: "20px", flexWrap: "wrap", fontSize: "12.5px", color: "#334155", marginBottom: "10px" }}>
+                          <span><strong>ITR ID:</strong> <code>{itr.itrId}</code></span>
+                          <span><strong>Acknowledgement No:</strong> <code>{itr.acknowledgementNo}</code></span>
+                          <span><strong>Filing Date:</strong> {itr.filingDate}</span>
+                          <span><strong>PAN:</strong> {itr.panNo}</span>
+                        </div>
+                        {Array.isArray(itr.itrStatus) && itr.itrStatus.length > 0 && (
+                          <div style={{ background: "#f8fafc", borderRadius: "8px", padding: "10px 12px" }}>
+                            <div style={{ fontSize: "11.5px", fontWeight: "700", color: "#475569", marginBottom: "6px" }}>Status Timeline:</div>
+                            <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#1e293b" }}>
+                              {itr.itrStatus.map((st, sIdx) => (
+                                <li key={sIdx}>
+                                  <strong>{st.date}:</strong> {st.status}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {liveItrData && (
+                  <details className="mt-3">
+                    <summary style={{ cursor: "pointer", fontSize: "12px", fontWeight: "600", color: "#475569" }}>
+                      View Raw Download-ITR JSON Response
+                    </summary>
+                    <pre style={{ background: "#0f172a", color: "#e2e8f0", padding: "10px", borderRadius: "6px", fontSize: "11.5px", marginTop: "6px", overflowX: "auto" }}>
+                      {JSON.stringify(liveItrData, null, 2)}
+                    </pre>
+                  </details>
+                )}
+              </div>
+            );
+          })()}
+        </CModalBody>
+        <CModalFooter>
+          <CButton color="secondary" onClick={() => setShowTaxpayerProfileModal(false)}>Close</CButton>
         </CModalFooter>
       </CModal>
 
@@ -3856,6 +4749,22 @@ export default function Dashboard() {
           }
           setShowVaultModal(false);
         }}
+      />
+
+      {/* ════ OFFICIAL GST TAX INVOICE MODAL ════ */}
+      <TaxInvoiceModal
+        visible={showInvoiceModal}
+        onClose={() => setShowInvoiceModal(false)}
+        paymentId={paymentInfo?.razorpay_payment_id || paymentInfo?.transaction_id}
+        assessmentYear={assessmentYear}
+        filingType="self_filing"
+        invoiceData={paymentInfo?.invoice}
+      />
+
+      {/* ════ USER GUIDANCE & TAX FILING GUIDE MODAL ════ */}
+      <UserGuidelinesModal
+        visible={showGuidelinesModal}
+        onClose={() => setShowGuidelinesModal(false)}
       />
 
     </div>

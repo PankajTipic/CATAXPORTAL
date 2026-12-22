@@ -65,16 +65,17 @@ class ITRController extends Controller
     }
 
     /**
-     * Authenticate with Income Tax PAN + Password and fetch all AIS/TDS/26AS/Form16 data.
+     * Authenticate with username + password via Finhub create-client API,
+     * then pass the generated clientId + financialYear to download-ais.
      */
     public function loginAndFetch(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'pan' => ['required', 'string', 'regex:/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/i'],
-            'password' => ['required', 'string', 'min:4'],
+            'username' => ['required_without:pan', 'string'],
+            'pan' => ['required_without:username', 'string'],
+            'password' => ['required', 'string'],
+            'financial_year' => ['nullable', 'regex:/^[0-9]{4}-[0-9]{2}$/'],
             'assessment_year' => ['nullable', 'regex:/^[0-9]{4}-[0-9]{2}$/'],
-        ], [
-            'pan.regex' => 'Please enter a valid 10-character PAN number (e.g. ABCDE1234F).',
         ]);
 
         if ($validator->fails()) {
@@ -85,16 +86,14 @@ class ITRController extends Controller
             ], 422);
         }
 
-        $ay = $request->input('assessment_year', '2026-27');
-        $result = $this->itrService->loginAndFetchData(
-            $request->input('pan'),
-            $request->input('password'),
-            $ay
-        );
+        $username = trim((string) ($request->input('username') ?? $request->input('pan')));
+        $fy = $request->input('financial_year') ?: $request->input('assessment_year', '2022-23');
 
-        if ($result['status'] === 'not_registered') {
-            return response()->json($result, 404);
-        }
+        $result = $this->itrService->loginAndFetchData(
+            $username,
+            $request->input('password'),
+            $fy
+        );
 
         if ($result['status'] === 'invalid_credentials') {
             return response()->json($result, 401);
@@ -233,21 +232,21 @@ class ITRController extends Controller
                 return [
                     'id' => $req->id,
                     'track' => 'hire_ca',
-                    'track_label' => '👨‍💼 Chartered Accountant Filing',
+                    'track_label' => '👨‍💼 Tax Agent Filing',
                     'assessment_year' => $req->assessment_year ?? '2025-26',
                     'financial_year' => self::getFyFromAy($req->assessment_year ?? '2025-26'),
                     'itr_form_type' => $req->service_type ?? 'ITR-2',
                     'filing_type' => 'original',
                     'filing_section' => '139(1)',
                     'acknowledgement_number' => $req->acknowledgement_number ?? ("ACK/" . ($req->assessment_year ?? '2025-26') . "/" . (849102938471 + $req->id)),
-                    'assigned_ca' => $req->assignedEmployee ? $req->assignedEmployee->name : 'CA Rajesh Sharma (FCA #48291)',
+                    'assigned_ca' => $req->assignedEmployee ? $req->assignedEmployee->name : 'Tax Agent Rajesh Sharma',
                     'total_income' => $grossIncome,
                     'total_tax_liability' => $totalTax,
                     'total_tds_claimed' => floatval($computation['tds_total'] ?? 127000),
                     'refund_or_payable' => $refund,
                     'regime' => $computation['chosen_regime'] ?? 'New Tax Regime (Sec 115BAC)',
                     'status' => $req->status === 'prepared' ? 'ready_to_e_verify' : 'filed',
-                    'status_label' => $req->status === 'prepared' ? 'CA Prepared · Ready to e-Verify' : 'Filed & Certified by CA ✓',
+                    'status_label' => $req->status === 'prepared' ? 'Agent Prepared · Ready to e-Verify' : 'Filed & Certified by Tax Agent ✓',
                     'filed_at' => $req->completed_at ? $req->completed_at->toIso8601String() : $req->created_at->toIso8601String(),
                     'computation_summary' => $computation,
                     'can_prefill' => true,

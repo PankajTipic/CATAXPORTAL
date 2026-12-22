@@ -95,7 +95,7 @@ class AgentRequestController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Your CA Agent request has been submitted! Our CA admin team will review and assign an expert agent.',
+            'message' => 'Your Tax Agent request has been submitted! Our admin team will review and assign an expert agent.',
             'data' => $agentRequest->load(['assignedEmployee:id,name,email,phone']),
         ], 201);
     }
@@ -247,18 +247,49 @@ class AgentRequestController extends Controller
             $employee->update(['role' => 'employee']);
         }
 
+        $previousEmployee = $agentRequest->assignedEmployee;
         $agentRequest->update([
             'assigned_employee_id' => $employee->id,
             'status' => 'assigned',
         ]);
+
+        // Record immutable audit history in status history
+        \App\Models\AgentRequestStatusHistory::create([
+            'agent_request_id'   => $agentRequest->id,
+            'from_status'        => $agentRequest->status ?? 'pending',
+            'to_status'          => 'assigned',
+            'changed_by_user_id' => $request->user()?->id,
+            'changed_by_role'    => $request->user()?->role ?? 'admin',
+            'notes'              => "File assigned to Tax Agent Staff member {$employee->name} ({$employee->email})" . ($previousEmployee ? " (reassigned from {$previousEmployee->name})" : "") . " by " . ($request->user()?->name ?? 'Admin'),
+            'metadata'           => [
+                'action'                 => 'CASE_ASSIGNED',
+                'assigned_employee_id'   => $employee->id,
+                'assigned_employee_name' => $employee->name,
+                'assigned_employee_email'=> $employee->email,
+                'assigned_by_id'         => $request->user()?->id,
+                'assigned_by_name'       => $request->user()?->name,
+                'previous_employee_name' => $previousEmployee?->name,
+            ],
+            'created_at'         => now(),
+        ]);
+
+        \App\Services\AuditService::log(
+            'FILE_ASSIGNED',
+            $request->user()?->id,
+            $agentRequest->id,
+            'AgentRequest',
+            $agentRequest->id,
+            ['assigned_employee_id' => $previousEmployee?->id, 'assigned_employee_name' => $previousEmployee?->name],
+            ['assigned_employee_id' => $employee->id, 'assigned_employee_name' => $employee->name]
+        );
 
         if ($agentRequest->user) {
             try {
                 app(\App\Services\NotificationService::class)->notify($agentRequest->user, [
                     'type' => 'ca_update',
                     'category' => 'general',
-                    'title' => "CA Specialist Assigned to Your Filing",
-                    'message' => "CA {$employee->name} has been assigned to prepare your Tax Return for AY {$agentRequest->assessment_year}. You can now interact via chat and share documents.",
+                    'title' => "Tax Agent Assigned to Your Filing",
+                    'message' => "Tax Agent {$employee->name} has been assigned to prepare your Tax Return for AY {$agentRequest->assessment_year}. You can now interact via chat and share documents.",
                     'action_url' => '/agent/hire',
                     'action_label' => 'Open Filing Workspace',
                     'priority' => 'normal',
@@ -274,7 +305,7 @@ class AgentRequestController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => "File assigned to CA Staff member {$employee->name} successfully!",
+            'message' => "File assigned to Tax Agent Staff member {$employee->name} successfully!",
             'data' => $agentRequest->load(['user:id,name,email', 'assignedEmployee:id,name,email']),
         ]);
     }
@@ -286,7 +317,7 @@ class AgentRequestController extends Controller
     {
         $user = $request->user();
 
-        $requests = AgentRequest::with(['user:id,name,email,phone'])
+        $requests = AgentRequest::with(['user:id,name,email,phone', 'user.taxProfile', 'assignedEmployee:id,name,email'])
             ->where('assigned_employee_id', $user->id)
             ->latest()
             ->get();
@@ -360,7 +391,7 @@ class AgentRequestController extends Controller
                 $agentRequest,
                 AgentPipelineService::STATUS_UNDER_REVIEW,
                 $user,
-                "Request accepted by CA specialist {$user->name}. Ready for customer ITR filing information."
+                "Request accepted by Tax Agent {$user->name}. Ready for customer ITR filing information."
             );
         }
 
@@ -454,6 +485,22 @@ class AgentRequestController extends Controller
             $docs[$index]
         );
 
+        \App\Models\AgentRequestStatusHistory::create([
+            'agent_request_id'   => $agentRequest->id,
+            'from_status'        => $agentRequest->status ?? 'in_progress',
+            'to_status'          => $agentRequest->status ?? 'in_progress',
+            'changed_by_user_id' => $user->id,
+            'changed_by_role'    => $user->role ?? 'employee',
+            'notes'              => ($isReject ? 'Rejected' : 'Verified') . " document '{$beforeState['original_name']}'" . ($isReject && $request->rejection_reason ? " (Reason: {$request->rejection_reason})" : "") . " by Tax Agent {$user->name}",
+            'metadata'           => [
+                'action'           => $isReject ? 'DOCUMENT_REJECTED' : 'DOCUMENT_VERIFIED',
+                'doc_index'        => $index,
+                'doc_name'         => $beforeState['original_name'] ?? 'Document',
+                'rejection_reason' => $request->rejection_reason,
+            ],
+            'created_at'         => now(),
+        ]);
+
         return response()->json([
             'status' => 'success',
             'message' => $isReject
@@ -509,9 +556,24 @@ class AgentRequestController extends Controller
             ]
         );
 
+        \App\Models\AgentRequestStatusHistory::create([
+            'agent_request_id'   => $agentRequest->id,
+            'from_status'        => 'in_progress',
+            'to_status'          => 'in_progress',
+            'changed_by_user_id' => $user->id,
+            'changed_by_role'    => $user->role ?? 'employee',
+            'notes'              => "Return computation draft ({$agentRequest->itr_form_type}, {$agentRequest->chosen_regime} regime) prepared and saved by {$user->name}",
+            'metadata'           => [
+                'action'        => 'RETURN_DRAFT_UPDATED',
+                'itr_form_type' => $agentRequest->itr_form_type,
+                'chosen_regime' => $agentRequest->chosen_regime,
+            ],
+            'created_at'         => now(),
+        ]);
+
         return response()->json([
             'status' => 'success',
-            'message' => 'Return draft saved and recomputed by CA specialist.',
+            'message' => 'Return draft saved and recomputed by Tax Agent.',
             'data' => $agentRequest,
         ]);
     }
@@ -593,6 +655,20 @@ class AgentRequestController extends Controller
             ['quality_gate_passed' => true, 'reviewer_id' => $user->id]
         );
 
+        \App\Models\AgentRequestStatusHistory::create([
+            'agent_request_id'   => $agentRequest->id,
+            'from_status'        => 'in_progress',
+            'to_status'          => 'prepared',
+            'changed_by_user_id' => $user->id,
+            'changed_by_role'    => $user->role ?? 'employee',
+            'notes'              => "Quality Gate 4-eye review signed off by {$user->name}. Return is verified and ready for e-filing.",
+            'metadata'           => [
+                'action'                 => 'QUALITY_GATE_SIGNED_OFF',
+                'quality_gate_passed'    => true,
+            ],
+            'created_at'         => now(),
+        ]);
+
         return response()->json([
             'status' => 'success',
             'message' => 'Quality sign-off completed! Case is now signed off and ready for e-filing.',
@@ -630,6 +706,20 @@ class AgentRequestController extends Controller
             ['status' => 'prepared'],
             ['status' => 'completed', 'ack' => $request->acknowledgement_number]
         );
+
+        \App\Models\AgentRequestStatusHistory::create([
+            'agent_request_id'   => $agentRequest->id,
+            'from_status'        => 'prepared',
+            'to_status'          => 'completed',
+            'changed_by_user_id' => $user->id,
+            'changed_by_role'    => $user->role ?? 'employee',
+            'notes'              => "ITR return officially marked filed on IT portal with Acknowledgement Number #{$request->acknowledgement_number} by {$user->name}",
+            'metadata'           => [
+                'action'                 => 'RETURN_FILED',
+                'acknowledgement_number' => $request->acknowledgement_number,
+            ],
+            'created_at'         => now(),
+        ]);
 
         if ($agentRequest->user) {
             try {
@@ -845,7 +935,7 @@ class AgentRequestController extends Controller
         ChatMessage::create([
             'agent_request_id' => $agentRequest->id,
             'sender_id' => $user->id,
-            'message' => "📄 Your ITR file ({$agentRequest->file_name}) has been prepared by CA specialist {$user->name}. Please complete the filing fee payment to unlock and review the computation.",
+            'message' => "📄 Your ITR file ({$agentRequest->file_name}) has been prepared by Tax Agent {$user->name}. Please complete the filing fee payment to unlock and review the computation.",
         ]);
 
         return response()->json([
@@ -950,7 +1040,7 @@ class AgentRequestController extends Controller
 
         return response()->json([
             'status'  => 'success',
-            'message' => 'Filing approved! Your CA has been notified and will now submit your ITR to the Income Tax portal.',
+            'message' => 'Filing approved! Your Tax Agent has been notified and will now submit your ITR to the Income Tax portal.',
             'data'    => $agentRequest->fresh(),
         ]);
     }
@@ -1027,7 +1117,7 @@ class AgentRequestController extends Controller
             $agentRequest,
             AgentPipelineService::STATUS_FILE_PREPARED,
             $user,
-            'ITR computation file prepared by CA and sent to customer'
+            'ITR computation file prepared by Tax Agent and sent to customer'
         );
 
         \App\Services\AuditService::log(
@@ -1051,7 +1141,7 @@ class AgentRequestController extends Controller
                     'type' => 'action_required',
                     'category' => 'review_approval',
                     'title' => 'ITR Computation Ready for Your Approval',
-                    'message' => "CA {$user->name} has finalized your ITR calculation under the {$agentRequest->chosen_regime} regime. Please review and approve the draft so filing can proceed.",
+                    'message' => "Tax Agent {$user->name} has finalized your ITR calculation under the {$agentRequest->chosen_regime} regime. Please review and approve the draft so filing can proceed.",
                     'action_url' => '/agent/hire',
                     'action_label' => 'Review & Sign Off',
                     'priority' => 'urgent',
@@ -1217,7 +1307,7 @@ class AgentRequestController extends Controller
 
         return response()->json([
             'status'  => 'success',
-            'message' => 'Onboarding submitted successfully. Your documents and details are now available to the CA team.',
+            'message' => 'Onboarding submitted successfully. Your documents and details are now available to the Tax Agent team.',
             'data'    => $agentRequest->fresh([
                 'assignedEmployee:id,name,email,phone',
                 'statusHistory.changedByUser:id,name,role',
@@ -1260,7 +1350,7 @@ class AgentRequestController extends Controller
         ChatMessage::create([
             'agent_request_id' => $agentRequest->id,
             'sender_id' => $user->id,
-            'message' => "📋 Missing Documents Required: {$checklistSummary}. Note from CA: " . ($request->input('notes') ?? 'Please upload these at your earliest convenience.'),
+            'message' => "📋 Missing Documents Required: {$checklistSummary}. Note from Tax Agent: " . ($request->input('notes') ?? 'Please upload these at your earliest convenience.'),
         ]);
 
         // Advance pipeline to documents_pending
@@ -1277,8 +1367,8 @@ class AgentRequestController extends Controller
                 app(\App\Services\NotificationService::class)->notify($agentRequest->user, [
                     'type' => 'action_required',
                     'category' => 'missing_doc',
-                    'title' => 'Action Required: Upload Documents for CA',
-                    'message' => "Your assigned CA has requested: {$checklistSummary}. " . ($request->input('notes') ? "Note: " . $request->input('notes') : "Upload these at your earliest convenience to proceed with your ITR."),
+                    'title' => 'Action Required: Upload Documents for Tax Agent',
+                    'message' => "Your assigned Tax Agent has requested: {$checklistSummary}. " . ($request->input('notes') ? "Note: " . $request->input('notes') : "Upload these at your earliest convenience to proceed with your ITR."),
                     'action_url' => '/agent/hire',
                     'action_label' => 'Upload Missing Documents',
                     'priority' => 'urgent',
@@ -1328,7 +1418,7 @@ class AgentRequestController extends Controller
             $agentRequest,
             AgentPipelineService::STATUS_GOVT_PORTAL_CHECK,
             $user,
-            'Document review marked complete by CA specialist'
+            'Document review marked complete by Tax Agent'
         );
 
         return response()->json([
@@ -1484,7 +1574,7 @@ class AgentRequestController extends Controller
             $agentRequest,
             AgentPipelineService::STATUS_DEDUCTIONS_REGIME,
             $user,
-            'Data discrepancies resolved by CA specialist'
+            'Data discrepancies resolved by Tax Agent'
         );
 
         return response()->json([
@@ -1650,7 +1740,7 @@ class AgentRequestController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Your revision request has been sent to your assigned CA specialist. They will update your calculations.',
+            'message' => 'Your revision request has been sent to your assigned Tax Agent. They will update your calculations.',
             'data' => $agentRequest->fresh(['statusHistory']),
         ]);
     }
@@ -1850,6 +1940,168 @@ class AgentRequestController extends Controller
             'message' => 'Wizard progress saved.',
             'wizard_progress' => $wizard,
             'data' => $agentRequest->fresh(),
+        ]);
+    }
+
+    /**
+     * Admin & CA Staff: Employee Filing Audit Trail & Activity Log
+     */
+    public function adminAuditTrail(Request $request)
+    {
+        $user = $request->user();
+        if ($user->role !== 'admin' && $user->role !== 'employee') {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 403);
+        }
+
+        // Auto-seed initial audit log entries if completely empty but cases exist
+        $totalCount = \App\Models\AgentRequestStatusHistory::count();
+        if ($totalCount === 0 && \App\Models\AgentRequest::count() > 0) {
+            foreach (\App\Models\AgentRequest::with(['assignedEmployee', 'user'])->get() as $req) {
+                if ($req->assigned_employee_id) {
+                    \App\Models\AgentRequestStatusHistory::create([
+                        'agent_request_id'   => $req->id,
+                        'from_status'        => 'pending',
+                        'to_status'          => 'assigned',
+                        'changed_by_user_id' => $req->assigned_employee_id,
+                        'changed_by_role'    => 'admin',
+                        'notes'              => "File assigned to Tax Agent Staff member " . ($req->assignedEmployee?->name ?? 'Specialist'),
+                        'metadata'           => [
+                            'action'                 => 'CASE_ASSIGNED',
+                            'assigned_employee_id'   => $req->assigned_employee_id,
+                            'assigned_employee_name' => $req->assignedEmployee?->name,
+                        ],
+                        'created_at'         => $req->created_at ?? now(),
+                    ]);
+                }
+            }
+        }
+
+        $query = \App\Models\AgentRequestStatusHistory::with([
+            'agentRequest.user.taxProfile',
+            'agentRequest.assignedEmployee',
+            'changedByUser',
+        ])->latest('created_at');
+
+        // Filter by employee
+        if ($request->filled('employee_id')) {
+            $empId = $request->input('employee_id');
+            $query->where(function ($q) use ($empId) {
+                $q->where('changed_by_user_id', $empId)
+                  ->orWhereHas('agentRequest', function ($sq) use ($empId) {
+                      $sq->where('assigned_employee_id', $empId);
+                  });
+            });
+        }
+
+        // Filter by case
+        if ($request->filled('agent_request_id')) {
+            $query->where('agent_request_id', $request->input('agent_request_id'));
+        }
+
+        // Filter by action type
+        if ($request->filled('action')) {
+            $act = $request->input('action');
+            $query->where(function ($q) use ($act) {
+                $q->where('metadata->action', $act)
+                  ->orWhere('to_status', $act);
+            });
+        }
+
+        // Filter by date range
+        if ($request->filled('from_date')) {
+            $query->whereDate('created_at', '>=', $request->input('from_date'));
+        }
+        if ($request->filled('to_date')) {
+            $query->whereDate('created_at', '<=', $request->input('to_date'));
+        }
+
+        // Search in client name, pan, notes, actor name
+        if ($request->filled('search')) {
+            $search = trim($request->input('search'));
+            $query->where(function ($q) use ($search) {
+                $q->where('notes', 'like', "%{$search}%")
+                  ->orWhereHas('changedByUser', function ($sq) use ($search) {
+                      $sq->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('agentRequest.user', function ($sq) use ($search) {
+                      $sq->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('agentRequest.user.taxProfile', function ($sq) use ($search) {
+                      $sq->where('pan', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        $histories = $query->limit(200)->get();
+
+        $events = $histories->map(function ($h) {
+            $actor = $h->changedByUser;
+            $req = $h->agentRequest;
+            $client = $req?->user;
+            $assignedEmp = $req?->assignedEmployee;
+
+            $meta = is_array($h->metadata) ? $h->metadata : (json_decode($h->metadata, true) ?? []);
+            $action = $meta['action'] ?? ($h->from_status === 'pending' && $h->to_status === 'assigned' ? 'CASE_ASSIGNED' : 'PIPELINE_TRANSITION');
+
+            return [
+                'id' => $h->id,
+                'source' => 'status_history',
+                'created_at' => $h->created_at ? $h->created_at->toIso8601String() : null,
+                'created_at_human' => $h->created_at ? $h->created_at->diffForHumans() : null,
+                'date_formatted' => $h->created_at ? $h->created_at->format('d M Y, h:i A') : null,
+                'from_status' => $h->from_status,
+                'to_status' => $h->to_status,
+                'action' => $action,
+                'notes' => $h->notes,
+                'metadata' => $meta,
+                'actor' => [
+                    'id' => $actor?->id,
+                    'name' => $actor?->name ?? ($h->changed_by_role === 'system' ? 'System Automated' : 'Staff / Admin'),
+                    'email' => $actor?->email,
+                    'role' => $h->changed_by_role ?? $actor?->role ?? 'employee',
+                ],
+                'case' => $req ? [
+                    'id' => $req->id,
+                    'service_type' => $req->service_type,
+                    'assessment_year' => $req->assessment_year,
+                    'status' => $req->status,
+                    'pipeline_status' => $req->pipeline_status,
+                    'client_name' => $client?->name ?? ($req->details['contact_name'] ?? 'Client'),
+                    'client_email' => $client?->email ?? ($req->details['contact_email'] ?? 'N/A'),
+                    'pan' => $client?->taxProfile?->pan ?? ($req->details['pan'] ?? 'N/A'),
+                    'assigned_employee' => $assignedEmp ? [
+                        'id' => $assignedEmp->id,
+                        'name' => $assignedEmp->name,
+                        'email' => $assignedEmp->email,
+                    ] : null,
+                ] : null,
+            ];
+        });
+
+        // Compute summary statistics
+        $totalEvents = \App\Models\AgentRequestStatusHistory::count();
+        $actionsToday = \App\Models\AgentRequestStatusHistory::whereDate('created_at', now()->toDateString())->count();
+        $assignedCasesCount = \App\Models\AgentRequest::whereNotNull('assigned_employee_id')->count();
+        $employeesCount = \App\Models\User::where('role', 'employee')->count();
+
+        // Get list of employees for filter dropdown
+        $employeesList = \App\Models\User::whereIn('role', ['employee', 'admin'])
+            ->select('id', 'name', 'email', 'role')
+            ->orderBy('name')
+            ->get();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $events,
+            'stats' => [
+                'total_events' => $totalEvents,
+                'actions_today' => $actionsToday,
+                'assigned_cases' => $assignedCasesCount,
+                'active_employees' => $employeesCount,
+            ],
+            'employees' => $employeesList,
         ]);
     }
 }

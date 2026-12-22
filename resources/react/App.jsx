@@ -98,6 +98,7 @@ import ClientDetails from "./pages/ClientDetails";
 import NoticesPage from "./pages/NoticesPage";
 import IncomeTaxReturn from "./pages/IncomeTaxReturn";
 import HowItWorks from "./pages/HowItWorks";
+import UserGuidelinesPage from "./pages/UserGuidelinesPage";
 import Contact from "./pages/Contact";
 import ScrollToTop from "./components/ScrollToTop";
 import TaxChatbot from "./components/TaxChatbot";
@@ -123,6 +124,7 @@ export default function App() {
           {/* Public Informational & Guide Routes */}
           <Route path="/income-tax-return" element={<IncomeTaxReturn />} />
           <Route path="/how-it-works" element={<HowItWorks />} />
+          <Route path="/user-guidelines" element={<UserGuidelinesPage />} />
           <Route path="/contact" element={<Contact />} />
 
           {/* Public Auth Routes */}

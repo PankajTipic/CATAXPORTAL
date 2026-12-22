@@ -194,7 +194,7 @@ export default function RegardingItrFilingForm({
 
       setFormAlert({
         type: "success",
-        text: "✅ ITR Filing Information and supporting documents successfully submitted to your CA specialist!",
+        text: "✅ ITR Filing Information and supporting documents successfully submitted to your Tax Agent!",
       });
 
       if (onComplete) {
@@ -1270,7 +1270,7 @@ export default function RegardingItrFilingForm({
                     Authorise AIS, TIS &amp; Form 26AS Automated Reconciliation Consent
                   </div>
                   <div style={{ fontSize: "12px", color: "#15803d", marginTop: "2px", lineHeight: "1.4" }}>
-                    I hereby authorise TIQTAX Chartered Accountants to fetch and cross-reference my Annual Information Statement (AIS) and Form 26AS tax credits via secure Income Tax Department gateway solely for preparing my AY 2026-27 return.
+                    I hereby authorise TIQTAX Tax Agents to fetch and cross-reference my Annual Information Statement (AIS) and Form 26AS tax credits via secure Income Tax Department gateway solely for preparing my AY 2026-27 return.
                   </div>
                 </div>
               </label>
@@ -1422,7 +1422,7 @@ export default function RegardingItrFilingForm({
                 boxShadow: "0 4px 14px rgba(22,163,74,0.3)",
               }}
             >
-              {uploadProgress ? "Submitting Information to CA..." : "Submit All ITR Information to CA ✓"}
+              {uploadProgress ? "Submitting Information to Tax Agent..." : "Submit All ITR Information to Tax Agent ✓"}
             </button>
           )}
         </div>

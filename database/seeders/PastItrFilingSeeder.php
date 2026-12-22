@@ -110,9 +110,9 @@ class PastItrFilingSeeder extends Seeder
                 'payable_amount' => 0,
                 'chosen_regime' => 'Old Tax Regime (With Sec 80C & Sec 112A Exemptions)',
                 'ca_signoff' => [
-                    'ca_name' => 'CA Rajesh Sharma',
+                    'ca_name' => 'Tax Agent Rajesh Sharma',
                     'membership_no' => 'FCA #048291',
-                    'firm' => 'Sharma & Associates Chartered Accountants',
+                    'firm' => 'Sharma & Associates Tax Advisors',
                     'certified_at' => '2024-07-26',
                 ],
             ];
@@ -147,7 +147,7 @@ class PastItrFilingSeeder extends Seeder
 
             // Document Vault entry for CA-Filed AY 2024-25
             $pdf2024Path = "{$userDir}/ITR-V_2024-25_CA_Certified.pdf";
-            Storage::disk('local')->put($pdf2024Path, "%PDF-1.4 Mock CA Certified ITR-2 for AY 2024-25 user {$user->id}");
+            Storage::disk('local')->put($pdf2024Path, "%PDF-1.4 Mock Agent Certified ITR-2 for AY 2024-25 user {$user->id}");
 
             Document::updateOrCreate(
                 [
@@ -156,7 +156,7 @@ class PastItrFilingSeeder extends Seeder
                     'type' => 'itr_return',
                 ],
                 [
-                    'title' => "CA Certified ITR-2 Return - AY 2024-25 ({$ack2024})",
+                    'title' => "Agent Certified ITR-2 Return - AY 2024-25 ({$ack2024})",
                     'source' => 'hire_ca',
                     'original_filename' => "ITR2_CA_Certified_AY2024-25.pdf",
                     'stored_path' => $pdf2024Path,
@@ -171,7 +171,7 @@ class PastItrFilingSeeder extends Seeder
                         'gross_income' => 1640000,
                         'total_tax' => 168000,
                         'refund_credited' => 14500,
-                        'ca_name' => 'CA Rajesh Sharma (FCA #048291)',
+                        'ca_name' => 'Tax Agent Rajesh Sharma',
                         'regime' => 'Old Tax Regime (With Sec 80C & Sec 112A Exemptions)',
                         'filed_at' => '2024-07-28',
                     ],

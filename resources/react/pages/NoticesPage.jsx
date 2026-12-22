@@ -56,7 +56,7 @@ export default function NoticesPage() {
                   border: "none", color: "#fff", padding: "8px 16px", borderRadius: "8px", fontSize: "13px", fontWeight: "800",
                   cursor: "pointer", display: "flex", alignItems: "center", gap: "6px"
                 }}>
-                👨‍💼 Consult a CA for Notice
+                👨‍💼 Consult a Tax Agent for Notice
               </button>
             </div>
           </div>
@@ -69,7 +69,7 @@ export default function NoticesPage() {
           userPan={userPan}
           isCaView={false}
           onNoticeHandover={(notice) => {
-            alert(`Notice under Section ${notice.section} (DIN: ${notice.notice_din}) has been assigned to our CA legal team for review. You can track this in your CA assistance console.`);
+            alert(`Notice under Section ${notice.section} (DIN: ${notice.notice_din}) has been assigned to our Tax Agent legal team for review. You can track this in your Tax Agent assistance console.`);
             navigate("/agent/hire");
           }}
           onJumpToFilingSection={(sectionKey, stepNum) => {

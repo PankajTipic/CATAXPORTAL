@@ -180,6 +180,176 @@ class DocumentController extends Controller
     }
 
     /**
+     * CA Admin / Employee: Get all documents across the platform grouped customer-wise,
+     * categorized into Self-Filing and Hire-Agent tabs.
+     */
+    public function adminAllVault(Request $request)
+    {
+        $caUser = $request->user();
+        if ($caUser->role !== 'admin' && $caUser->role !== 'employee') {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 403);
+        }
+
+        // Fetch all permanent vault documents with user & taxProfile
+        $documents = Document::with(['user.taxProfile'])
+            ->latest()
+            ->get();
+
+        // Fetch AgentRequests to correlate CA-assisted cases
+        $agentRequests = \App\Models\AgentRequest::with(['user.taxProfile'])
+            ->latest()
+            ->get();
+
+        $hireAgentUserIds = $agentRequests->pluck('user_id')->filter()->unique()->toArray();
+
+        $selfFilingUsers = [];
+        $hireAgentUsers = [];
+
+        foreach ($documents as $doc) {
+            $user = $doc->user;
+            if (!$user) {
+                continue;
+            }
+
+            $docItem = [
+                'id' => $doc->id,
+                'title' => $doc->title,
+                'original_filename' => $doc->original_filename,
+                'type' => $doc->type,
+                'category_label' => $doc->category_label,
+                'assessment_year' => $doc->assessment_year,
+                'formatted_size' => $doc->formatted_size,
+                'size_bytes' => $doc->size_bytes,
+                'source' => $doc->source,
+                'status' => $doc->status,
+                'parsed_data' => $doc->parsed_data,
+                'tags' => $doc->tags ?? [],
+                'download_url' => $doc->download_url,
+                'created_at' => $doc->created_at?->format('d M Y, h:i A'),
+                'created_timestamp' => $doc->created_at?->timestamp ?? 0,
+            ];
+
+            // If source is hire_ca or the user filed an AgentRequest and doc is not strictly self_filing
+            $isHireCa = ($doc->source === 'hire_ca') || (in_array($user->id, $hireAgentUserIds) && $doc->source !== 'self_filing');
+            $isSelf = ($doc->source === 'self_filing') || ($doc->source === 'vault_direct') || (!in_array($user->id, $hireAgentUserIds));
+
+            if ($isHireCa) {
+                if (!isset($hireAgentUsers[$user->id])) {
+                    $hireAgentUsers[$user->id] = [
+                        'user_id' => $user->id,
+                        'name' => $user->name,
+                        'email' => $user->email,
+                        'phone' => $user->phone ?? 'N/A',
+                        'pan' => $user->pan ?? 'N/A',
+                        'source_type' => 'hire_agent',
+                        'assessment_years' => [],
+                        'documents' => [],
+                        'latest_upload' => $doc->created_at?->format('d M Y, h:i A'),
+                    ];
+                }
+                $hireAgentUsers[$user->id]['documents'][] = $docItem;
+                if (!in_array($doc->assessment_year, $hireAgentUsers[$user->id]['assessment_years'])) {
+                    $hireAgentUsers[$user->id]['assessment_years'][] = $doc->assessment_year;
+                }
+            }
+
+            if ($isSelf) {
+                if (!isset($selfFilingUsers[$user->id])) {
+                    $selfFilingUsers[$user->id] = [
+                        'user_id' => $user->id,
+                        'name' => $user->name,
+                        'email' => $user->email,
+                        'phone' => $user->phone ?? 'N/A',
+                        'pan' => $user->pan ?? 'N/A',
+                        'source_type' => 'self_filing',
+                        'assessment_years' => [],
+                        'documents' => [],
+                        'latest_upload' => $doc->created_at?->format('d M Y, h:i A'),
+                    ];
+                }
+                $selfFilingUsers[$user->id]['documents'][] = $docItem;
+                if (!in_array($doc->assessment_year, $selfFilingUsers[$user->id]['assessment_years'])) {
+                    $selfFilingUsers[$user->id]['assessment_years'][] = $doc->assessment_year;
+                }
+            }
+        }
+
+        // Add any additional uploaded customer documents from AgentRequests if not yet in Document table
+        foreach ($agentRequests as $ar) {
+            $user = $ar->user;
+            if (!$user) {
+                continue;
+            }
+
+            $arDocs = $ar->details['customer_documents'] ?? [];
+            if (!empty($arDocs) || !empty($ar->uploaded_file_path)) {
+                if (!isset($hireAgentUsers[$user->id])) {
+                    $hireAgentUsers[$user->id] = [
+                        'user_id' => $user->id,
+                        'name' => $user->name,
+                        'email' => $user->email,
+                        'phone' => $user->phone ?? $ar->details['contact_phone'] ?? 'N/A',
+                        'pan' => $user->pan ?? $ar->details['pan'] ?? 'N/A',
+                        'source_type' => 'hire_agent',
+                        'assessment_years' => [$ar->assessment_year ?? '2026-27'],
+                        'documents' => [],
+                        'latest_upload' => $ar->created_at?->format('d M Y, h:i A'),
+                    ];
+                }
+
+                if (is_array($arDocs)) {
+                    foreach ($arDocs as $idx => $cDoc) {
+                        $docName = $cDoc['original_name'] ?? ('Document_' . ($idx + 1));
+                        $exists = collect($hireAgentUsers[$user->id]['documents'])->contains('original_filename', $docName);
+                        if (!$exists) {
+                            $hireAgentUsers[$user->id]['documents'][] = [
+                                'id' => 'ar_' . $ar->id . '_' . $idx,
+                                'title' => $docName,
+                                'original_filename' => $docName,
+                                'type' => 'other',
+                                'category_label' => 'Agent Assisted Upload',
+                                'assessment_year' => $ar->assessment_year ?? '2026-27',
+                                'formatted_size' => isset($cDoc['size']) ? number_format($cDoc['size'] / 1024, 1) . ' KB' : 'N/A',
+                                'size_bytes' => $cDoc['size'] ?? 0,
+                                'source' => 'hire_ca',
+                                'status' => 'uploaded',
+                                'parsed_data' => null,
+                                'tags' => ['Agent Case #' . $ar->id],
+                                'download_url' => $cDoc['url'] ?? null,
+                                'created_at' => isset($cDoc['uploaded_at']) ? date('d M Y, h:i A', strtotime($cDoc['uploaded_at'])) : $ar->created_at?->format('d M Y, h:i A'),
+                                'created_timestamp' => isset($cDoc['uploaded_at']) ? strtotime($cDoc['uploaded_at']) : ($ar->created_at?->timestamp ?? 0),
+                            ];
+                        }
+                    }
+                }
+            }
+        }
+
+        foreach ($selfFilingUsers as &$u) {
+            $u['total_documents'] = count($u['documents']);
+        }
+        foreach ($hireAgentUsers as &$u) {
+            $u['total_documents'] = count($u['documents']);
+        }
+
+        $selfFilingList = array_values($selfFilingUsers);
+        $hireAgentList = array_values($hireAgentUsers);
+
+        return response()->json([
+            'status' => 'success',
+            'stats' => [
+                'total_documents' => $documents->count(),
+                'self_filing_customers_count' => count($selfFilingList),
+                'hire_agent_customers_count' => count($hireAgentList),
+                'total_self_docs' => array_sum(array_column($selfFilingList, 'total_documents')),
+                'total_hire_docs' => array_sum(array_column($hireAgentList, 'total_documents')),
+            ],
+            'self_filing_customers' => $selfFilingList,
+            'hire_agent_customers' => $hireAgentList,
+        ]);
+    }
+
+    /**
      * Delete document from vault.
      */
     public function destroy(Request $request, Document $document)
